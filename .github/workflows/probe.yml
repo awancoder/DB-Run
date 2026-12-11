@@ -1,0 +1,51 @@
+name: Probe engine archives
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            archives: >-
+              https://archive.mariadb.org/mariadb-11.4.14/bintar-linux-systemd-x86_64/mariadb-11.4.14-linux-systemd-x86_64.tar.gz
+              https://github.com/theseus-rs/postgresql-binaries/releases/download/17.12.0/postgresql-17.12.0-x86_64-unknown-linux-gnu.tar.gz
+              https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-7.0.50.tgz
+          - os: macos-latest
+            archives: >-
+              https://github.com/theseus-rs/postgresql-binaries/releases/download/17.12.0/postgresql-17.12.0-aarch64-apple-darwin.tar.gz
+              https://fastdl.mongodb.org/osx/mongodb-macos-arm64-7.0.50.tgz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: List archives
+        run: |
+          for url in ${{ matrix.archives }}; do
+            f=$(basename "$url")
+            echo "=== $f"
+            curl -sSL -o "$f" "$url"
+            sha256sum "$f" 2>/dev/null || shasum -a 256 "$f"
+            echo "--- top level"
+            tar -tzf "$f" | awk -F/ '{print $1"/"$2"/"$3}' | sort -u | head -60
+            echo "--- types (l = symlink, h = hardlink)"
+            tar -tvzf "$f" | awk '{print substr($1,1,1)}' | sort | uniq -c
+            echo "--- sample links"
+            tar -tvzf "$f" | grep -E '^[lh]' | head -8
+            echo "--- bin entries"
+            tar -tzf "$f" | grep -E '/(bin|scripts)/[^/]+$' | head -80
+            echo "--- needed libs of main binary"
+          done
+      - name: Install MariaDB bintar on Linux and try init
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          mkdir m && tar -xzf mariadb-11.4.14-linux-systemd-x86_64.tar.gz -C m --strip-components=1
+          ls m m/bin | head -80
+          ls m/scripts | head
+          ldd m/bin/mariadbd | grep -i "not found" || echo "mariadbd: all libs found"
+          mkdir pg && tar -xzf postgresql-17.12.0-x86_64-unknown-linux-gnu.tar.gz -C pg
+          ls pg pg/*
+          ldd pg/*/bin/postgres | grep -i "not found" || echo "postgres: all libs found"
+          mkdir mo && tar -xzf mongodb-linux-x86_64-ubuntu2204-7.0.50.tgz -C mo
+          ldd mo/*/bin/mongod | grep -i "not found" || echo "mongod: all libs found"
