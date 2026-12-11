@@ -28,8 +28,44 @@ pub struct Release {
     pub channel: Channel,
     /// Perkiraan ukuran unduhan dalam MiB, hanya untuk ditampilkan.
     pub size_mib: u32,
-    /// SHA-256 (heksadesimal huruf kecil) arsip Windows x64. Unduhan yang tidak cocok ditolak.
+    /// SHA-256 (lowercase hex) of this platform's archive. A download that does not match is refused.
     pub sha256: &'static str,
+}
+
+/// The versions an engine offers on each platform. An empty list means the engine has no package
+/// for that platform.
+#[derive(Clone, Copy, Debug)]
+pub struct Catalog {
+    pub windows_x64: &'static [Release],
+    pub linux_x64: &'static [Release],
+    pub linux_arm64: &'static [Release],
+    pub macos_arm64: &'static [Release],
+    pub macos_x64: &'static [Release],
+}
+
+impl Catalog {
+    /// The list for the platform this build runs on.
+    pub const fn current(&self) -> &'static [Release] {
+        use super::platform::Platform;
+        match super::platform::CURRENT {
+            Some(Platform::WindowsX64) => self.windows_x64,
+            Some(Platform::LinuxX64) => self.linux_x64,
+            Some(Platform::LinuxArm64) => self.linux_arm64,
+            Some(Platform::MacosArm64) => self.macos_arm64,
+            Some(Platform::MacosX64) => self.macos_x64,
+            None => &[],
+        }
+    }
+
+    pub fn all(&self) -> [&'static [Release]; 5] {
+        [
+            self.windows_x64,
+            self.linux_x64,
+            self.linux_arm64,
+            self.macos_arm64,
+            self.macos_x64,
+        ]
+    }
 }
 
 impl Release {

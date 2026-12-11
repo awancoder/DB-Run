@@ -52,9 +52,10 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Pilih versi yang ingin dipasang. Anda bisa menambah versi lain kapan saja.",
     ),
     (
-        "This engine package is only available for Windows x64.",
-        "Paket engine ini hanya tersedia untuk Windows x64.",
+        "This engine has no package for this computer.",
+        "Engine ini belum punya paket untuk komputer ini.",
     ),
+    ("Not available", "Tidak tersedia"),
     ("VERSION", "VERSI"),
     ("SIZE", "UKURAN"),
     ("ACTIONS", "AKSI"),

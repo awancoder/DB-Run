@@ -9,15 +9,15 @@ use crate::core::{
     config_edit::{Field, Kind, Syntax},
     downloader::ArchiveFormat,
     engine::{
-        Channel, ConnectionInfo, DbEngine, EngineResult, InstallProgress, Release, engine_command,
-        major_minor,
+        Catalog, Channel, ConnectionInfo, DbEngine, EngineResult, InstallProgress, Release,
+        engine_command, major_minor,
     },
 };
 
 use super::{mongo_browse, portable, process};
 
 /// Dari yang terbaru.
-pub(super) const RELEASES: &[Release] = &[
+const WINDOWS_X64: &[Release] = &[
     Release::new(
         "9.0.9",
         Channel::Stable,
@@ -50,10 +50,139 @@ pub(super) const RELEASES: &[Release] = &[
     ),
 ];
 
-fn url(version: &str) -> String {
-    format!("https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-{version}.zip")
+const LINUX_X64: &[Release] = &[
+    Release::new(
+        "9.0.9",
+        Channel::Stable,
+        150,
+        "e7a4e090f012b2d9f44c4c9f5f035100e1833ea4aa0f2bf5419b52b335cb052c",
+    ),
+    Release::new(
+        "8.0.40",
+        Channel::Stable,
+        101,
+        "c2ae5e16cecb334833ba4bd476fbad3e1b12c5bf2015fe0ce1328aed3364910d",
+    ),
+    Release::new(
+        "7.0.50",
+        Channel::Stable,
+        83,
+        "20e41e252946c63f97edbf111d7d19b1c9cde3dcce52c8228226bb5b7cacd729",
+    ),
+    Release::new(
+        "6.0.30",
+        Channel::Stable,
+        70,
+        "073e3e5b9515deaaa9de9c0a35794f33ea94c86eb158ade68c68661377087fad",
+    ),
+];
+
+const LINUX_ARM64: &[Release] = &[
+    Release::new(
+        "9.0.9",
+        Channel::Stable,
+        140,
+        "54e97fc3de99b2d89e1221d44fe4113b223e30931dd5dc791e5ace9dd3b28083",
+    ),
+    Release::new(
+        "8.0.40",
+        Channel::Stable,
+        95,
+        "b43b73c90f589bc3a736c321508855ece83b291037e5edf6a22dc62dc32a5ae1",
+    ),
+    Release::new(
+        "7.0.50",
+        Channel::Stable,
+        78,
+        "e061ce89e7f8a43768698c524df487ac7af0e381bd350579aaf861ed99fac427",
+    ),
+    Release::new(
+        "6.0.30",
+        Channel::Stable,
+        66,
+        "0e60e0942204929dcc083a225a7806b91b28783d3ecec1bf9623fea313c7b788",
+    ),
+];
+
+const MACOS_ARM64: &[Release] = &[
+    Release::new(
+        "9.0.9",
+        Channel::Stable,
+        129,
+        "7d56e21e2f1bc5557baac54baeb77ee43886f4201dff68a7f202178b67145a7c",
+    ),
+    Release::new(
+        "8.0.40",
+        Channel::Stable,
+        78,
+        "fce61aed3543cbd0cf1578130742b2df21d384bc7ceae3a310f2109c716bf015",
+    ),
+    Release::new(
+        "7.0.50",
+        Channel::Stable,
+        70,
+        "1f1b71e1d8b288de8d854ca38f7a176d1d024dfb1fffe2015e11857232599097",
+    ),
+];
+
+const MACOS_X64: &[Release] = &[
+    Release::new(
+        "9.0.9",
+        Channel::Stable,
+        136,
+        "de77f5502b2b723cc05214af525024f4f965a3637083d34da8f8b2af7b111fb7",
+    ),
+    Release::new(
+        "8.0.40",
+        Channel::Stable,
+        85,
+        "bb835285f84ad9e477c2272e8a33a0772941739a9174f02717047f9f8ea1060b",
+    ),
+    Release::new(
+        "7.0.50",
+        Channel::Stable,
+        73,
+        "af1eaf8756bff55d56c1b9a3436d3ca8a6065ecc33ad47c9f8d4efddd46a485a",
+    ),
+];
+
+pub(super) const CATALOG: Catalog = Catalog {
+    windows_x64: WINDOWS_X64,
+    linux_x64: LINUX_X64,
+    linux_arm64: LINUX_ARM64,
+    macos_arm64: MACOS_ARM64,
+    macos_x64: MACOS_X64,
+};
+pub(super) const RELEASES: &[Release] = CATALOG.current();
+
+/// Download address and archive format of a version for this platform.
+fn package(version: &str) -> (String, ArchiveFormat) {
+    use crate::core::platform::{CURRENT, Platform};
+    let (path, format) = match CURRENT {
+        Some(Platform::LinuxArm64) => (
+            format!("linux/mongodb-linux-aarch64-ubuntu2204-{version}.tgz"),
+            ArchiveFormat::TarGz,
+        ),
+        Some(Platform::MacosArm64) => (
+            format!("osx/mongodb-macos-arm64-{version}.tgz"),
+            ArchiveFormat::TarGz,
+        ),
+        Some(Platform::MacosX64) => (
+            format!("osx/mongodb-macos-x86_64-{version}.tgz"),
+            ArchiveFormat::TarGz,
+        ),
+        Some(Platform::LinuxX64) => (
+            format!("linux/mongodb-linux-x86_64-ubuntu2204-{version}.tgz"),
+            ArchiveFormat::TarGz,
+        ),
+        _ => (
+            format!("windows/mongodb-windows-x86_64-{version}.zip"),
+            ArchiveFormat::Zip,
+        ),
+    };
+    (format!("https://fastdl.mongodb.org/{path}"), format)
 }
-const SERVER: &str = "bin/mongod.exe";
+const SERVER: &str = exe!("bin/mongod");
 const DEFAULT_CONFIG: &str = "\
 # MongoDB configuration managed by DB Run.
 # bindIp, port and dbPath are passed on the command line by DB Run and override this file.
@@ -150,11 +279,12 @@ impl DbEngine for MongoDb {
         release: &Release,
         progress: &(dyn Fn(InstallProgress) + Send + Sync),
     ) -> EngineResult<()> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
+        let (url, format) = package(release.version);
         portable::install(
             &config.binary_dir,
-            &url(release.version),
-            ArchiveFormat::Zip,
+            &url,
+            format,
             Some(release.sha256),
             &[SERVER],
             progress,
@@ -168,7 +298,7 @@ impl DbEngine for MongoDb {
     }
 
     async fn start(&self, config: &InstanceConfig) -> EngineResult<Child> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
         self.init(config).await?;
         let settings =
             config_path(config).ok_or_else(|| crate::i18n::t("The data folder is invalid"))?;

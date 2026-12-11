@@ -26,6 +26,19 @@ pub async fn checked_output(
     output(command, operation, secret, None).await.map(drop)
 }
 
+/// Like [`checked_output`], but feeds `stdin` to the command through a pipe.
+#[cfg(unix)]
+pub async fn checked_stdin(
+    command: &mut Command,
+    operation: &str,
+    secret: Option<&str>,
+    stdin: &str,
+) -> EngineResult<()> {
+    output(command, operation, secret, Some(stdin))
+        .await
+        .map(drop)
+}
+
 /// Jalankan perintah sampai selesai dan kembalikan stdout-nya. `stdin` dikirim lewat pipa supaya
 /// kata sandi dan SQL tidak muncul di daftar proses. Galat tidak pernah memuat `secret`.
 pub async fn output(

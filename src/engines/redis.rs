@@ -14,8 +14,8 @@ use crate::core::{
     config_edit::{self, Field, Kind, Syntax},
     downloader::ArchiveFormat,
     engine::{
-        AdminFeatures, Channel, ConnectionInfo, DbEngine, EngineResult, InstallProgress, Release,
-        engine_command, major,
+        AdminFeatures, Catalog, Channel, ConnectionInfo, DbEngine, EngineResult, InstallProgress,
+        Release, engine_command, major,
     },
 };
 
@@ -27,7 +27,7 @@ use super::{
 };
 
 /// Dari yang terbaru.
-pub(super) const RELEASES: &[Release] = &[
+const WINDOWS_X64: &[Release] = &[
     Release::new(
         "8.12.2",
         Channel::Stable,
@@ -65,6 +65,15 @@ pub(super) const RELEASES: &[Release] = &[
         "6eb3345be4bccc37660d72b88db56464a0526098e2a249e649ecee160a15d1d2",
     ),
 ];
+
+pub(super) const CATALOG: Catalog = Catalog {
+    windows_x64: WINDOWS_X64,
+    linux_x64: &[],
+    linux_arm64: &[],
+    macos_arm64: &[],
+    macos_x64: &[],
+};
+pub(super) const RELEASES: &[Release] = CATALOG.current();
 
 fn url(version: &str) -> String {
     format!(
@@ -205,7 +214,7 @@ impl DbEngine for Redis {
         release: &Release,
         progress: &(dyn Fn(InstallProgress) + Send + Sync),
     ) -> EngineResult<()> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
         portable::install(
             &config.binary_dir,
             &url(release.version),
@@ -218,7 +227,7 @@ impl DbEngine for Redis {
     }
 
     async fn init(&self, config: &InstanceConfig) -> EngineResult<()> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
         let Some(instance) = portable::NewInstance::prepare(&config.data_dir, INITIALIZED)? else {
             return Ok(());
         };
@@ -329,7 +338,7 @@ impl DbEngine for Redis {
     }
 
     async fn start(&self, config: &InstanceConfig) -> EngineResult<Child> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
         let program = fs::canonicalize(config.binary_dir.join(SERVER)).await?;
         let mut command = engine_command(program);
         command

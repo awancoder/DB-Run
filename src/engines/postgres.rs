@@ -12,8 +12,8 @@ use crate::core::{
     config_edit::{Field, Kind, Syntax},
     downloader::ArchiveFormat,
     engine::{
-        AdminFeatures, Channel, ConnectionInfo, DatabaseEntry, DbEngine, EngineResult, Extension,
-        InstallProgress, Release, engine_command, major, valid_identifier,
+        AdminFeatures, Catalog, Channel, ConnectionInfo, DatabaseEntry, DbEngine, EngineResult,
+        Extension, InstallProgress, Release, engine_command, major, valid_identifier,
     },
 };
 
@@ -32,7 +32,7 @@ const COUNT_TIMEOUT: Duration = Duration::from_secs(10);
 const SERVER_MARGIN: Duration = Duration::from_secs(2);
 
 /// Dari yang terbaru. Berkas EDB selalu memakai revisi paket `-1`.
-pub(super) const RELEASES: &[Release] = &[
+const WINDOWS_X64: &[Release] = &[
     Release::new(
         "19.0",
         Channel::Stable,
@@ -71,21 +71,210 @@ pub(super) const RELEASES: &[Release] = &[
     ),
 ];
 
-fn url(version: &str) -> String {
-    format!(
-        "https://get.enterprisedb.com/postgresql/postgresql-{version}-1-windows-x64-binaries.zip"
-    )
+const LINUX_X64: &[Release] = &[
+    Release::new(
+        "19.0",
+        Channel::Stable,
+        100,
+        "5bbea18a2a2d68ac33918a996d0d7f5dc7a1088d4dbddb21260e12126ab11076",
+    ),
+    Release::new(
+        "18.7",
+        Channel::Stable,
+        99,
+        "d1aa6f1a7bd9b746897562e73e99c0e66a099038faeda69d60c3cb00c157faa1",
+    ),
+    Release::new(
+        "17.12",
+        Channel::Stable,
+        100,
+        "7d8c14c474d12d3521847a35d139e19af874802505965e05d5e939e267717c50",
+    ),
+    Release::new(
+        "16.16",
+        Channel::Stable,
+        99,
+        "013aa34f51d305392a645c5ae0d8c0dfd5a3aef028d29faa01ee6825b503c57d",
+    ),
+    Release::new(
+        "15.20",
+        Channel::Stable,
+        39,
+        "a1eb7bf91ce459bebe5d6b7c33b730127b9c9a5e8462254688c77c2fd92c181f",
+    ),
+    Release::new(
+        "14.25",
+        Channel::Stable,
+        28,
+        "841b13ce0c9e0e7923f9edfb97251151a25c4f6521eb774535ba8b83d3bc0b6c",
+    ),
+];
+
+const LINUX_ARM64: &[Release] = &[
+    Release::new(
+        "19.0",
+        Channel::Stable,
+        98,
+        "baefb622ca278e5568dac317e10ef8b2d5321eefa5c09c8cf01398766d709d32",
+    ),
+    Release::new(
+        "18.7",
+        Channel::Stable,
+        97,
+        "5bb1730daec296f2162ab32f7f6ac418920a565ce9110675103c70d1f25d47a0",
+    ),
+    Release::new(
+        "17.12",
+        Channel::Stable,
+        98,
+        "82c5331d3c9b3c3041c6bb19369f5d07372045141e44793e22c37fa7d1562db4",
+    ),
+    Release::new(
+        "16.16",
+        Channel::Stable,
+        97,
+        "597ace415c919ddd32af353b9f8e0391bb1d7e0e0fba244dcdfe72b1c842d484",
+    ),
+    Release::new(
+        "15.20",
+        Channel::Stable,
+        39,
+        "b8f898bd7e430b3459109419aac39b73e8c762cd30f341f3f018763a19386c95",
+    ),
+    Release::new(
+        "14.25",
+        Channel::Stable,
+        28,
+        "789fd6da7ed3c41f7e2349180f8e997ff77e2189c5f7d47c080b1c4f5090c05e",
+    ),
+];
+
+const MACOS_ARM64: &[Release] = &[
+    Release::new(
+        "19.0",
+        Channel::Stable,
+        86,
+        "3165a453906bb345f54e189f65db828a76d60e7696191afd26fca6dc73ba51a4",
+    ),
+    Release::new(
+        "18.7",
+        Channel::Stable,
+        85,
+        "86456c0ed99d2466524eaa074db6580cf7d748b91042e252c83eaca9a9d216e7",
+    ),
+    Release::new(
+        "17.12",
+        Channel::Stable,
+        86,
+        "2f752033b208f9a6a12ef64a9ee23bf19149cff160841980db1e221bf7d24809",
+    ),
+    Release::new(
+        "16.16",
+        Channel::Stable,
+        85,
+        "b7f002d554cd8a916d189e24b8f885d088b7909bb6d2de092f82c10274cb8251",
+    ),
+    Release::new(
+        "15.20",
+        Channel::Stable,
+        35,
+        "b4f28bbbcb5f195df3f84b5ad9ab8ee60d0fab44e60fdf4b1036f0c7e1451a79",
+    ),
+    Release::new(
+        "14.25",
+        Channel::Stable,
+        26,
+        "35e191e6a20a86f9eb2a1b9d091ba0b6b5cad51fcbf5627080055194b1418871",
+    ),
+];
+
+const MACOS_X64: &[Release] = &[
+    Release::new(
+        "19.0",
+        Channel::Stable,
+        89,
+        "f255a9c1a3489b4125794c7d2221ff6d82466d5da24876a3a9655c5a596e2efd",
+    ),
+    Release::new(
+        "18.7",
+        Channel::Stable,
+        88,
+        "9cd649259d6bf4af60a235e772c83853df215b63f4c1967c2eed7f9376aefb89",
+    ),
+    Release::new(
+        "17.12",
+        Channel::Stable,
+        89,
+        "34ba0eca0f15776b4ab9a07b2decc6fb0b1910a57870ad7d7dacb7399b43c9bd",
+    ),
+    Release::new(
+        "16.16",
+        Channel::Stable,
+        88,
+        "6bcc3f98c76fdb4b52bf4e59781308ea996058941566579a0961b3a25626b6bb",
+    ),
+    Release::new(
+        "15.20",
+        Channel::Stable,
+        36,
+        "271f3cd94dedd576a6c4a48bb8da02382cffcca3f8112984facf79596aaaf68a",
+    ),
+    Release::new(
+        "14.25",
+        Channel::Stable,
+        27,
+        "ddb521888f8a3868d4ec48b23d07f936acec1a7109d891ef10ed9b19a8742116",
+    ),
+];
+
+pub(super) const CATALOG: Catalog = Catalog {
+    windows_x64: WINDOWS_X64,
+    linux_x64: LINUX_X64,
+    linux_arm64: LINUX_ARM64,
+    macos_arm64: MACOS_ARM64,
+    macos_x64: MACOS_X64,
+};
+pub(super) const RELEASES: &[Release] = CATALOG.current();
+
+/// Download address and archive format of a version for this platform. Windows uses the EDB
+/// package; the others use the relocatable builds from theseus-rs/postgresql-binaries.
+fn package(version: &str) -> (String, ArchiveFormat) {
+    #[cfg(windows)]
+    {
+        (
+            format!(
+                "https://get.enterprisedb.com/postgresql/postgresql-{version}-1-windows-x64-binaries.zip"
+            ),
+            ArchiveFormat::Zip,
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        use crate::core::platform::{CURRENT, Platform};
+        let target = match CURRENT {
+            Some(Platform::LinuxArm64) => "aarch64-unknown-linux-musl",
+            Some(Platform::MacosArm64) => "aarch64-apple-darwin",
+            Some(Platform::MacosX64) => "x86_64-apple-darwin",
+            _ => "x86_64-unknown-linux-musl",
+        };
+        (
+            format!(
+                "https://github.com/theseus-rs/postgresql-binaries/releases/download/{version}.0/postgresql-{version}.0-{target}.tar.gz"
+            ),
+            ArchiveFormat::TarGz,
+        )
+    }
 }
-const INITDB: &str = "bin/initdb.exe";
-const SERVER: &str = "bin/postgres.exe";
-const CONTROL: &str = "bin/pg_ctl.exe";
+const INITDB: &str = exe!("bin/initdb");
+const SERVER: &str = exe!("bin/postgres");
+const CONTROL: &str = exe!("bin/pg_ctl");
 const INITIALIZED: &str = "store/PG_VERSION";
 const CONFIG_FILE: &str = "store/postgresql.conf";
 const CONFIG_SAMPLE: &str = "share/postgresql.conf.sample";
 
 pub struct Postgres;
 
-const CLIENT: &str = "bin/psql.exe";
+const CLIENT: &str = exe!("bin/psql");
 
 const FIELDS: &[Field] = &[
     Field {
@@ -349,11 +538,12 @@ impl DbEngine for Postgres {
         release: &Release,
         progress: &(dyn Fn(InstallProgress) + Send + Sync),
     ) -> EngineResult<()> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
+        let (url, format) = package(release.version);
         portable::install(
             &config.binary_dir,
-            &url(release.version),
-            ArchiveFormat::Zip,
+            &url,
+            format,
             Some(release.sha256),
             &[INITDB, SERVER, CONTROL],
             progress,
@@ -362,7 +552,7 @@ impl DbEngine for Postgres {
     }
 
     async fn init(&self, config: &InstanceConfig) -> EngineResult<()> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
         let Some(instance) = portable::NewInstance::prepare(&config.data_dir, INITIALIZED)? else {
             return Ok(());
         };
@@ -386,7 +576,7 @@ impl DbEngine for Postgres {
     }
 
     async fn start(&self, config: &InstanceConfig) -> EngineResult<Child> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
         let mut command = engine_command(config.binary_dir.join(SERVER));
         command
             .arg("-D")

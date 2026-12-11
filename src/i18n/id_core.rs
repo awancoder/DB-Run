@@ -187,8 +187,12 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Shutdown database belum tersedia",
     ),
     (
-        "The portable package for this engine is only available for Windows x64",
-        "Paket portable engine ini tersedia untuk Windows x64",
+        "The portable package for this engine is not available for this computer",
+        "Paket portable engine ini tidak tersedia untuk komputer ini",
+    ),
+    (
+        "MariaDB did not become ready during initialization",
+        "MariaDB tidak siap selama inisialisasi",
     ),
     (
         "The archive contains more than one matching binary folder",

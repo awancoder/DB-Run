@@ -12,7 +12,7 @@ use crate::core::{
     config_edit::{self, Field, Kind, Syntax},
     downloader::ArchiveFormat,
     engine::{
-        AdminFeatures, Channel, ConnectionInfo, DatabaseEntry, DbEngine, EngineResult,
+        AdminFeatures, Catalog, Channel, ConnectionInfo, DatabaseEntry, DbEngine, EngineResult,
         InstallProgress, LogFile, Release, engine_command, major_minor, valid_identifier,
     },
 };
@@ -36,7 +36,7 @@ const HIDDEN_DATABASES: &[&str] = &["information_schema", "performance_schema", 
 const PROBE_COLUMN: &str = "__dbrun_rows";
 
 /// Dari yang terbaru.
-pub(super) const RELEASES: &[Release] = &[
+const WINDOWS_X64: &[Release] = &[
     Release::new(
         "13.2.1",
         Channel::Candidate,
@@ -69,15 +69,79 @@ pub(super) const RELEASES: &[Release] = &[
     ),
 ];
 
-fn url(version: &str) -> String {
-    format!(
-        "https://archive.mariadb.org/mariadb-{version}/winx64-packages/mariadb-{version}-winx64.zip"
-    )
+const LINUX_X64: &[Release] = &[
+    Release::new(
+        "13.2.1",
+        Channel::Candidate,
+        421,
+        "88a2f60c62b8afa4e0b0f411e5a64df2d3081a91f61e09906a3ccaee056383e6",
+    ),
+    Release::new(
+        "13.1.2",
+        Channel::Stable,
+        450,
+        "649ae1ea36f381cdcb8e11694637eca3106ec81ac4cd7e3c813d6192b2d6de38",
+    ),
+    Release::new(
+        "12.3.4",
+        Channel::Lts,
+        435,
+        "26868ab54e3fffa822ffe433537e9c6dde0bdaa45f45a83ef43bd72e29b58baa",
+    ),
+    Release::new(
+        "11.8.10",
+        Channel::Lts,
+        394,
+        "15ca40274597af84fa8f89f8248b37740c5a712c003df80b4c7b32a4486e2027",
+    ),
+    Release::new(
+        "11.4.14",
+        Channel::Lts,
+        343,
+        "6fa13ea11d07a53ae4795c8c3736dc5aa99c2ef22ece754cff07363dc1faba0d",
+    ),
+];
+
+pub(super) const CATALOG: Catalog = Catalog {
+    windows_x64: WINDOWS_X64,
+    linux_x64: LINUX_X64,
+    linux_arm64: &[],
+    macos_arm64: &[],
+    macos_x64: &[],
+};
+pub(super) const RELEASES: &[Release] = CATALOG.current();
+
+/// Download address and archive format of a version for this platform.
+fn package(version: &str) -> (String, ArchiveFormat) {
+    #[cfg(windows)]
+    {
+        (
+            format!(
+                "https://archive.mariadb.org/mariadb-{version}/winx64-packages/mariadb-{version}-winx64.zip"
+            ),
+            ArchiveFormat::Zip,
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        (
+            format!(
+                "https://archive.mariadb.org/mariadb-{version}/bintar-linux-systemd-x86_64/mariadb-{version}-linux-systemd-x86_64.tar.gz"
+            ),
+            ArchiveFormat::TarGz,
+        )
+    }
 }
+#[cfg(windows)]
 const INIT: &str = "bin/mariadb-install-db.exe";
+#[cfg(not(windows))]
+const INIT: &str = "scripts/mariadb-install-db";
+#[cfg(windows)]
 const SERVER: &str = "bin/mysqld.exe";
-const CONTROL: &str = "bin/mariadb-admin.exe";
-const CLIENT: &str = "bin/mariadb.exe";
+#[cfg(not(windows))]
+const SERVER: &str = "bin/mariadbd";
+const CONTROL: &str = exe!("bin/mariadb-admin");
+const CLIENT: &str = exe!("bin/mariadb");
 const CONFIG_FILE: &str = "my.ini";
 const SLOW_LOG: &str = "slow.log";
 const SYSTEM_DATABASES: &[&str] = &["mysql", "information_schema", "performance_schema", "sys"];
@@ -347,11 +411,12 @@ impl DbEngine for MariaDb {
         release: &Release,
         progress: &(dyn Fn(InstallProgress) + Send + Sync),
     ) -> EngineResult<()> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
+        let (url, format) = package(release.version);
         portable::install(
             &config.binary_dir,
-            &url(release.version),
-            ArchiveFormat::Zip,
+            &url,
+            format,
             Some(release.sha256),
             &[INIT, SERVER, CONTROL],
             progress,
@@ -360,10 +425,11 @@ impl DbEngine for MariaDb {
     }
 
     async fn init(&self, config: &InstanceConfig) -> EngineResult<()> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
         let Some(instance) = portable::NewInstance::prepare(&config.data_dir, INITIALIZED)? else {
             return Ok(());
         };
+        #[cfg(windows)]
         process::checked_output(
             engine_command(config.binary_dir.join(INIT))
                 .arg(path_option("--datadir=", &instance.data_path()))
@@ -372,11 +438,13 @@ impl DbEngine for MariaDb {
             Some(&instance.password),
         )
         .await?;
+        #[cfg(not(windows))]
+        unix::initialize(config, &instance.data_path(), &instance.password).await?;
         instance.commit(&config.data_dir, INITIALIZED)
     }
 
     async fn start(&self, config: &InstanceConfig) -> EngineResult<Child> {
-        portable::require_windows_x64()?;
+        portable::require_supported()?;
         let data_dir = config.data_dir.join("store");
         check_data_access(config)?;
 
@@ -395,6 +463,12 @@ impl DbEngine for MariaDb {
                 "--slow-query-log-file=",
                 &config.data_dir.join(SLOW_LOG),
             ));
+        // The default socket (/tmp/mysql.sock) would collide with another MariaDB on this computer.
+        #[cfg(unix)]
+        command.arg(path_option(
+            "--socket=",
+            &unix::socket_path(config.port.get()),
+        ));
         // Log query lambat menyala secara bawaan, kecuali pengguna sudah mengaturnya di my.ini.
         let text = tokio::fs::read_to_string(&settings)
             .await
@@ -828,4 +902,130 @@ fn path_option(prefix: &str, path: &Path) -> OsString {
     let mut option = OsString::from(prefix);
     option.push(path);
     option
+}
+
+/// MariaDB's Unix package has no way to set the root password at install time, so DB Run runs
+/// the installer with an empty root password and sets the real one through a short-lived server
+/// that listens only on a private socket.
+#[cfg(unix)]
+mod unix {
+    use std::{
+        path::{Path, PathBuf},
+        process::Stdio,
+        time::Instant,
+    };
+
+    use super::*;
+
+    pub fn socket_path(port: u16) -> PathBuf {
+        std::env::temp_dir().join(format!("dbrun-mariadb-{port}.sock"))
+    }
+
+    pub async fn initialize(
+        config: &InstanceConfig,
+        data_dir: &Path,
+        password: &str,
+    ) -> EngineResult<()> {
+        process::checked_output(
+            engine_command(config.binary_dir.join(INIT))
+                .arg("--no-defaults")
+                .arg(path_option("--basedir=", &config.binary_dir))
+                .arg(path_option("--datadir=", data_dir))
+                .args(["--auth-root-authentication-method=normal", "--skip-test-db"]),
+            t("MariaDB initialization"),
+            None,
+        )
+        .await?;
+        set_root_password(config, data_dir, password).await
+    }
+
+    async fn set_root_password(
+        config: &InstanceConfig,
+        data_dir: &Path,
+        password: &str,
+    ) -> EngineResult<()> {
+        let socket =
+            std::env::temp_dir().join(format!("dbrun-mariadb-init-{}.sock", std::process::id()));
+        let socket_option = path_option("--socket=", &socket);
+
+        let mut server = engine_command(config.binary_dir.join(SERVER));
+        server
+            .arg("--no-defaults")
+            .arg(path_option("--basedir=", &config.binary_dir))
+            .arg(path_option("--datadir=", data_dir))
+            .arg(&socket_option)
+            .args(["--skip-networking", "--skip-grant-tables"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        let mut child = server.spawn()?;
+
+        let result = async {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            loop {
+                if let Some(status) = child.try_wait()? {
+                    return Err(crate::tf!(
+                        "{operation} failed ({status}). {detail}",
+                        operation = t("MariaDB initialization"),
+                        status = status,
+                        detail = ""
+                    )
+                    .into());
+                }
+                let ping = engine_command(config.binary_dir.join(CONTROL))
+                    .args(["--no-defaults", "--user=root"])
+                    .arg(&socket_option)
+                    .arg("ping")
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()
+                    .await?;
+                if ping.success() {
+                    break;
+                }
+                if Instant::now() > deadline {
+                    return Err(t("MariaDB did not become ready during initialization").into());
+                }
+                tokio::time::sleep(Duration::from_millis(300)).await;
+            }
+
+            // The password is only hexadecimal, so it is safe inside a SQL string literal.
+            let sql = format!(
+                "FLUSH PRIVILEGES;\n\
+                 ALTER USER 'root'@'localhost' IDENTIFIED BY '{password}';\n\
+                 CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY '{password}';\n\
+                 CREATE USER IF NOT EXISTS 'root'@'::1' IDENTIFIED BY '{password}';\n\
+                 GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;\n\
+                 GRANT ALL PRIVILEGES ON *.* TO 'root'@'::1' WITH GRANT OPTION;\n"
+            );
+            process::checked_stdin(
+                engine_command(config.binary_dir.join(CLIENT))
+                    .args(["--no-defaults", "--user=root"])
+                    .arg(&socket_option),
+                t("MariaDB initialization"),
+                Some(password),
+                &sql,
+            )
+            .await
+        }
+        .await;
+
+        // Stop the temporary server whether or not the password was set.
+        let _ = engine_command(config.binary_dir.join(CONTROL))
+            .args(["--no-defaults", "--user=root"])
+            .arg(&socket_option)
+            .arg("shutdown")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await;
+        if tokio::time::timeout(Duration::from_secs(30), child.wait())
+            .await
+            .is_err()
+        {
+            let _ = child.kill().await;
+        }
+        let _ = std::fs::remove_file(&socket);
+        result
+    }
 }

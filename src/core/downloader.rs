@@ -324,11 +324,24 @@ fn extract_tar(archive: impl Read, destination: &Path, budget: &mut Budget) -> E
         let target = archive_target(destination, &path)?;
         let entry_type = entry.header().entry_type();
 
+        // Never write through a link that an earlier entry created.
+        #[cfg(unix)]
+        ensure_real_parents(destination, &target)?;
+
         if entry_type.is_dir() {
             fs::create_dir_all(target)?;
         } else if entry_type.is_file() {
             let mode = entry.header().mode()?;
             write_entry(&mut entry, &target, Some(mode), budget)?;
+        } else if cfg!(unix) && (entry_type.is_symlink() || entry_type.is_hard_link()) {
+            #[cfg(unix)]
+            {
+                let link = entry
+                    .link_name()?
+                    .ok_or_else(|| unsupported_archive_entry(&path))?
+                    .into_owned();
+                create_link(destination, &target, &link, entry_type.is_hard_link())?;
+            }
         } else {
             return Err(unsupported_archive_entry(&path).into());
         }
@@ -337,6 +350,69 @@ fn extract_tar(archive: impl Read, destination: &Path, budget: &mut Budget) -> E
     // Read through the end of the stream so a gzip decoder validates its trailer.
     io::copy(&mut archive.into_inner(), &mut io::sink())?;
     Ok(())
+}
+
+/// Refuse to create `target` when a folder on the way to it is a symbolic link.
+#[cfg(unix)]
+fn ensure_real_parents(destination: &Path, target: &Path) -> io::Result<()> {
+    let Some(parent) = target.parent() else {
+        return Ok(());
+    };
+    let Ok(relative) = parent.strip_prefix(destination) else {
+        return Err(invalid_archive_path(target));
+    };
+    let mut current = destination.to_path_buf();
+    for component in relative.components() {
+        current.push(component);
+        match fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(invalid_archive_path(target));
+            }
+            Ok(_) => {}
+            // Parents that do not exist yet are created later, as real folders.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => break,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
+/// Create a symbolic or hard link from an archive. A link may only point to something that stays
+/// inside the extraction folder, so an archive cannot reach files outside it.
+#[cfg(unix)]
+fn create_link(destination: &Path, target: &Path, link: &Path, hard: bool) -> io::Result<()> {
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    if hard {
+        // A hard link names a file of the same archive, relative to the archive root.
+        let source = archive_target(destination, link)?;
+        ensure_real_parents(destination, &source)?;
+        if !fs::symlink_metadata(&source)?.file_type().is_file() {
+            return Err(unsupported_archive_entry(link));
+        }
+        return fs::hard_link(source, target);
+    }
+
+    // A symbolic link is relative to its own folder; follow `..` without leaving the root.
+    let relative = target
+        .parent()
+        .and_then(|parent| parent.strip_prefix(destination).ok())
+        .ok_or_else(|| invalid_archive_path(target))?;
+    let mut depth = relative.components().count();
+    for component in link.components() {
+        match component {
+            Component::CurDir => {}
+            Component::Normal(_) => depth += 1,
+            Component::ParentDir => {
+                depth = depth
+                    .checked_sub(1)
+                    .ok_or_else(|| invalid_archive_path(link))?;
+            }
+            _ => return Err(invalid_archive_path(link)),
+        }
+    }
+    std::os::unix::fs::symlink(link, target)
 }
 
 fn archive_target(destination: &Path, path: &Path) -> io::Result<PathBuf> {
@@ -485,6 +561,95 @@ mod tests {
             &mut Budget::with(100, 1),
         );
         assert!(error.is_err());
+    }
+
+    #[cfg(unix)]
+    fn tar_with(build: impl FnOnce(&mut tar::Builder<Vec<u8>>)) -> Vec<u8> {
+        let mut builder = tar::Builder::new(Vec::new());
+        build(&mut builder);
+        builder.into_inner().unwrap()
+    }
+
+    #[cfg(unix)]
+    fn add(builder: &mut tar::Builder<Vec<u8>>, kind: tar::EntryType, path: &str, link: &str) {
+        let mut header = tar::Header::new_gnu();
+        header.set_entry_type(kind);
+        header.set_size(if kind == tar::EntryType::Regular {
+            3
+        } else {
+            0
+        });
+        header.set_mode(0o755);
+        header.set_cksum();
+        if link.is_empty() {
+            builder.append_data(&mut header, path, &b"abc"[..]).unwrap();
+        } else {
+            builder.append_link(&mut header, path, link).unwrap();
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tar_links_that_stay_inside_are_extracted() {
+        let bytes = tar_with(|builder| {
+            add(builder, tar::EntryType::Regular, "pkg/lib/libx.so.1", "");
+            add(
+                builder,
+                tar::EntryType::Symlink,
+                "pkg/lib/libx.so",
+                "libx.so.1",
+            );
+            add(
+                builder,
+                tar::EntryType::Symlink,
+                "pkg/bin/tool",
+                "../lib/libx.so.1",
+            );
+            add(
+                builder,
+                tar::EntryType::Link,
+                "pkg/lib/copy",
+                "pkg/lib/libx.so.1",
+            );
+        });
+        let out = tempfile::tempdir().unwrap();
+        extract_tar(&bytes[..], out.path(), &mut Budget::new()).unwrap();
+        assert_eq!(
+            fs::read(out.path().join("pkg/lib/libx.so")).unwrap(),
+            b"abc"
+        );
+        assert_eq!(fs::read(out.path().join("pkg/bin/tool")).unwrap(), b"abc");
+        assert_eq!(fs::read(out.path().join("pkg/lib/copy")).unwrap(), b"abc");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tar_links_that_escape_are_refused() {
+        for (kind, path, link) in [
+            (tar::EntryType::Symlink, "pkg/evil", "../../outside"),
+            (tar::EntryType::Symlink, "pkg/evil", "/etc/passwd"),
+            (tar::EntryType::Link, "pkg/evil", "../outside"),
+            (tar::EntryType::Link, "pkg/evil", "/etc/passwd"),
+        ] {
+            let bytes = tar_with(|builder| add(builder, kind, path, link));
+            let out = tempfile::tempdir().unwrap();
+            assert!(
+                extract_tar(&bytes[..], out.path(), &mut Budget::new()).is_err(),
+                "{kind:?} {link}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tar_cannot_write_through_a_link() {
+        let bytes = tar_with(|builder| {
+            add(builder, tar::EntryType::Symlink, "pkg/up", "..");
+            add(builder, tar::EntryType::Regular, "pkg/up/escaped.txt", "");
+        });
+        let out = tempfile::tempdir().unwrap();
+        assert!(extract_tar(&bytes[..], out.path(), &mut Budget::new()).is_err());
+        assert!(!out.path().join("escaped.txt").exists());
     }
 
     #[test]

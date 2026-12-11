@@ -12,7 +12,6 @@ use crate::core::{
 };
 use crate::i18n::t;
 
-pub const WINDOWS_X64: bool = cfg!(all(windows, target_arch = "x86_64"));
 const CREDENTIAL_FILE: &str = ".dbrun-password";
 
 /// Tulis `content` hanya jika berkasnya belum ada, supaya perubahan pengguna tidak tertimpa.
@@ -26,13 +25,13 @@ pub async fn write_if_missing(path: &Path, content: &str) -> io::Result<()> {
     tokio::fs::write(path, content).await
 }
 
-pub fn require_windows_x64() -> io::Result<()> {
-    if WINDOWS_X64 {
+pub fn require_supported() -> io::Result<()> {
+    if crate::core::platform::CURRENT.is_some() {
         Ok(())
     } else {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            t("The portable package for this engine is only available for Windows x64"),
+            t("The portable package for this engine is not available for this computer"),
         ))
     }
 }

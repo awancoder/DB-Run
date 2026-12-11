@@ -1,0 +1,47 @@
+# Real end-to-end run on Linux and macOS: installs and starts the engines each platform supports.
+# Slow and uses the network, so it only runs by hand from the Actions tab.
+name: E2E Unix (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, mariadb: true }
+          - { os: ubuntu-24.04-arm, mariadb: false }
+          - { os: macos-latest, mariadb: false }
+          - { os: macos-15-intel, mariadb: false }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      DBRUN_HOME: ${{ github.workspace }}/.e2e-home
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux system libraries
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang cmake pkg-config libssl-dev libfontconfig-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libxcb1-dev libxcb-xkb-dev libvulkan-dev libasound2-dev libzstd-dev
+      - name: PostgreSQL, MongoDB, Qdrant
+        run: |
+          cargo test --locked --test admin_e2e -- --ignored --nocapture --test-threads=1 postgres_admin_and_backup
+          cargo test --locked --test browse_sql_e2e -- --ignored --nocapture --test-threads=1 postgres_data_client
+          cargo test --locked --test browse_mongo_e2e -- --ignored --nocapture --test-threads=1
+          cargo test --locked --test browse_kv_e2e -- --ignored --nocapture --test-threads=1 qdrant_browse_collections_and_paging
+      - name: MariaDB
+        if: matrix.mariadb
+        run: |
+          cargo test --locked --test admin_e2e -- --ignored --nocapture --test-threads=1 mariadb_admin_and_settings
+          cargo test --locked --test browse_sql_e2e -- --ignored --nocapture --test-threads=1 mariadb_data_client

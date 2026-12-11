@@ -8,5 +8,6 @@ pub mod engine;
 pub mod instance;
 pub mod manager;
 pub mod orphan;
+pub mod platform;
 pub mod port;
 pub mod usage;

@@ -623,7 +623,7 @@ impl Desktop {
                 .small()
                 .icon(IconName::Plus)
                 .label(if !database.available {
-                    "Windows x64"
+                    t("Not available")
                 } else if installing {
                     t("Installing…")
                 } else {
@@ -768,7 +768,7 @@ impl Desktop {
                         .border_color(rgb(p.err_border))
                         .bg(rgb(p.err_bg))
                         .text_color(rgb(p.err_fg))
-                        .child(t("This engine package is only available for Windows x64.")),
+                        .child(t("This engine has no package for this computer.")),
                 )
             })
             .child(

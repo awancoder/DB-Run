@@ -12,8 +12,8 @@ use crate::core::{
     config_edit::{Field, Kind, Syntax},
     downloader::ArchiveFormat,
     engine::{
-        Channel, ConnectionInfo, DbEngine, EngineResult, InstallProgress, Release, engine_command,
-        major_minor,
+        Catalog, Channel, ConnectionInfo, DbEngine, EngineResult, InstallProgress, Release,
+        engine_command, major_minor,
     },
 };
 
@@ -22,7 +22,7 @@ use crate::i18n::t;
 use super::{portable, process};
 
 /// Dari yang terbaru. Qdrant hanya mendukung upgrade satu seri minor sekali jalan.
-pub(super) const RELEASES: &[Release] = &[
+const WINDOWS_X64: &[Release] = &[
     Release::new(
         "1.20.3",
         Channel::Stable,
@@ -60,6 +60,171 @@ pub(super) const RELEASES: &[Release] = &[
         "feaeb25c1d2a17fb787f9053de0fa9732bab74ff7e580135fd49e796a889ab91",
     ),
 ];
+
+const LINUX_X64: &[Release] = &[
+    Release::new(
+        "1.20.3",
+        Channel::Stable,
+        34,
+        "3d0dc4b50492afa37fb4657a605211e86c8e4c9ba53f31161f72ed5c60fc24a2",
+    ),
+    Release::new(
+        "1.19.2",
+        Channel::Stable,
+        31,
+        "50b253243309ed0ae50a19f678f0d0adcc4f0b567b3bd2c5c0c7e02fa8404bb6",
+    ),
+    Release::new(
+        "1.18.3",
+        Channel::Stable,
+        29,
+        "b4faedcdf8c9577bf1c8f2ab9b454636b87e056c116c99d49bd4f9fb2e634285",
+    ),
+    Release::new(
+        "1.17.1",
+        Channel::Stable,
+        34,
+        "4028d5e753de53bda82fa487df25353f668e785c3dfff66dfa636e2203a82b3a",
+    ),
+    Release::new(
+        "1.16.3",
+        Channel::Stable,
+        28,
+        "52b21d0b31d7415c42e9dba8e5133459b8fa3ab264b192d41b20ec84c7623e1f",
+    ),
+    Release::new(
+        "1.15.5",
+        Channel::Stable,
+        31,
+        "a6d36c60efda2872494f44b727796c811c3e9f307a2dd9c0054ee43d995d14ad",
+    ),
+];
+
+const LINUX_ARM64: &[Release] = &[
+    Release::new(
+        "1.20.3",
+        Channel::Stable,
+        31,
+        "d6e2c5b7f2bd4a35a9aca8ca810bb22cae4a1eee4038cb92b458cac346c4bf41",
+    ),
+    Release::new(
+        "1.19.2",
+        Channel::Stable,
+        29,
+        "6970b93b56fa1203f0cea47d2f330fdb654988fd56617aa77e8478cffd3c0ccb",
+    ),
+    Release::new(
+        "1.18.3",
+        Channel::Stable,
+        27,
+        "1e738b45f90935c383b4076c30f377f390964cb5962b5bff24439812d157dc24",
+    ),
+    Release::new(
+        "1.17.1",
+        Channel::Stable,
+        32,
+        "9347a4db839f53fe123cc775bd87e4dd02f6c2750783bea02ea4fcae9c923164",
+    ),
+    Release::new(
+        "1.16.3",
+        Channel::Stable,
+        26,
+        "d1685202c98ad680234fb203676247aa948eda08d51d32d4dadce9de98f21394",
+    ),
+    Release::new(
+        "1.15.5",
+        Channel::Stable,
+        29,
+        "9a68ff1b158fd3a73b63e5e07a80c3bef95c869436a946151246b10b4a85bcd4",
+    ),
+];
+
+const MACOS_ARM64: &[Release] = &[
+    Release::new(
+        "1.20.3",
+        Channel::Stable,
+        28,
+        "aa68b0cfeb32a042b12af06de72f30c550e3407c851156693b0edd64b9db9729",
+    ),
+    Release::new(
+        "1.19.2",
+        Channel::Stable,
+        27,
+        "d24dfd25f4584684b337dd30ee016472cd25f53fc2501f1cd058ab3d7ee0b019",
+    ),
+    Release::new(
+        "1.18.3",
+        Channel::Stable,
+        26,
+        "0cb040a261035c316779bd7b4cca2e6ab39faf62640d6918bbbe320e2a9a6547",
+    ),
+    Release::new(
+        "1.17.1",
+        Channel::Stable,
+        26,
+        "adf795d7c2ac9d93677517fd58b119e9bb5bc8fc5143ac9b581a6f8264def8da",
+    ),
+    Release::new(
+        "1.16.3",
+        Channel::Stable,
+        25,
+        "c8590a9b3ec576d7c72e92bbcec449224f880389a5dc470e28b921d6379efa56",
+    ),
+    Release::new(
+        "1.15.5",
+        Channel::Stable,
+        27,
+        "e712f362e1e9aff18bb062f15c05fa384282ededc7d49f1935792cdc64e25222",
+    ),
+];
+
+const MACOS_X64: &[Release] = &[
+    Release::new(
+        "1.20.3",
+        Channel::Stable,
+        32,
+        "e8d1f84d8791e5e08b5920a1a968924dda3add6d3391ed84b22e905197faad73",
+    ),
+    Release::new(
+        "1.19.2",
+        Channel::Stable,
+        30,
+        "e095b682ad7460baff43827eaa13647b5ec97c48edcb676646ae2f4108395044",
+    ),
+    Release::new(
+        "1.18.3",
+        Channel::Stable,
+        28,
+        "45bdd4642e7f25611e9cd74f9f91482b27c5376840cd8dc476da67b87abe25a6",
+    ),
+    Release::new(
+        "1.17.1",
+        Channel::Stable,
+        28,
+        "d7308c504afa58eb4aa2bd0c655252c324aea04891ac079b6b8764b33fa7dc15",
+    ),
+    Release::new(
+        "1.16.3",
+        Channel::Stable,
+        27,
+        "5e493679833c310c8aaad63a5190fc222cc4c88131894ef89c710532fcd57909",
+    ),
+    Release::new(
+        "1.15.5",
+        Channel::Stable,
+        29,
+        "b25f5512f2b696bae84752ff50752a77eec2ce6955e00847816e05c6344d6af9",
+    ),
+];
+
+pub(super) const CATALOG: Catalog = Catalog {
+    windows_x64: WINDOWS_X64,
+    linux_x64: LINUX_X64,
+    linux_arm64: LINUX_ARM64,
+    macos_arm64: MACOS_ARM64,
+    macos_x64: MACOS_X64,
+};
+pub(super) const RELEASES: &[Release] = CATALOG.current();
 const SETTINGS_FILE: &str = "dbrun-qdrant.yaml";
 const SETTINGS: &str = "\
 # Qdrant configuration managed by DB Run.
@@ -172,13 +337,11 @@ impl DbEngine for Qdrant {
             "https://github.com/qdrant/qdrant/releases/download/v{}/{asset}",
             release.version
         );
-        // Hanya paket Windows x64 yang checksum-nya disematkan di katalog.
-        let sha256 = cfg!(all(windows, target_arch = "x86_64")).then_some(release.sha256);
         portable::install(
             &config.binary_dir,
             &url,
             format,
-            sha256,
+            Some(release.sha256),
             &[executable],
             progress,
         )
@@ -309,10 +472,6 @@ impl DbEngine for Qdrant {
             ..Grid::default()
         })
     }
-}
-
-pub(super) fn supported() -> bool {
-    release_asset().is_ok()
 }
 
 fn release_asset() -> EngineResult<(&'static str, ArchiveFormat, &'static str)> {

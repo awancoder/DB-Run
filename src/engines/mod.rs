@@ -1,5 +1,20 @@
 //! Database-specific implementations of `DbEngine`.
 
+/// Name of an executable inside an engine package: `exe!("bin/psql")` is `bin/psql.exe` on Windows
+/// and `bin/psql` elsewhere.
+#[cfg(windows)]
+macro_rules! exe {
+    ($name:literal) => {
+        concat!($name, ".exe")
+    };
+}
+#[cfg(not(windows))]
+macro_rules! exe {
+    ($name:literal) => {
+        $name
+    };
+}
+
 pub mod mariadb;
 pub mod mongodb;
 pub mod postgres;
@@ -19,7 +34,7 @@ pub use portable::password_problem;
 
 use crate::core::{
     config::EngineId,
-    engine::{DbEngine, Release},
+    engine::{Catalog, DbEngine, Release},
 };
 
 #[cfg(windows)]
@@ -36,22 +51,25 @@ pub fn registered() -> Vec<Box<dyn DbEngine>> {
     ]
 }
 
-/// Katalog versi sebuah engine, dari yang terbaru.
-pub fn releases(id: EngineId) -> &'static [Release] {
+/// The versions of an engine for every platform.
+pub fn catalog(id: EngineId) -> &'static Catalog {
     match id {
-        EngineId::Qdrant => qdrant::RELEASES,
-        EngineId::Postgres => postgres::RELEASES,
-        EngineId::MariaDb => mariadb::RELEASES,
-        EngineId::MongoDb => mongodb::RELEASES,
-        EngineId::Redis => redis::RELEASES,
+        EngineId::Qdrant => &qdrant::CATALOG,
+        EngineId::Postgres => &postgres::CATALOG,
+        EngineId::MariaDb => &mariadb::CATALOG,
+        EngineId::MongoDb => &mongodb::CATALOG,
+        EngineId::Redis => &redis::CATALOG,
     }
 }
 
+/// The versions of an engine that can be installed on this computer, newest first.
+pub fn releases(id: EngineId) -> &'static [Release] {
+    catalog(id).current()
+}
+
+/// Whether the engine has a package for this computer.
 pub fn supported(id: EngineId) -> bool {
-    match id {
-        EngineId::Qdrant => qdrant::supported(),
-        _ => portable::WINDOWS_X64,
-    }
+    !releases(id).is_empty()
 }
 
 #[cfg(test)]
@@ -59,7 +77,7 @@ mod tests {
     #[test]
     fn every_release_has_a_pinned_sha256() {
         for id in crate::core::config::EngineId::ALL {
-            for release in releases(id) {
+            for release in catalog(id).all().into_iter().flatten() {
                 assert!(
                     release.sha256.len() == 64
                         && release
@@ -107,20 +125,26 @@ mod tests {
     #[test]
     fn catalogs_keep_the_versions_older_installs_depend_on() {
         for id in EngineId::ALL {
-            let releases = releases(id);
-            let versions: HashSet<_> = releases.iter().map(|release| release.version).collect();
-            assert_eq!(
-                versions.len(),
-                releases.len(),
-                "{id:?} has duplicate versions"
-            );
+            for releases in catalog(id).all() {
+                let versions: HashSet<_> = releases.iter().map(|release| release.version).collect();
+                assert_eq!(
+                    versions.len(),
+                    releases.len(),
+                    "{id:?} has duplicate versions"
+                );
+                assert!(
+                    releases.is_empty() || latest_stable(releases).is_some(),
+                    "{id:?} has no stable release"
+                );
+            }
+            let windows: HashSet<_> = catalog(id)
+                .windows_x64
+                .iter()
+                .map(|release| release.version)
+                .collect();
             assert!(
-                versions.contains(id.legacy_version()),
+                windows.contains(id.legacy_version()),
                 "{id:?} lost the version that existing installs were migrated to"
-            );
-            assert!(
-                latest_stable(releases).is_some(),
-                "{id:?} has no stable release"
             );
         }
     }
@@ -129,8 +153,9 @@ mod tests {
     fn registered_engines_expose_their_catalog() {
         for engine in registered() {
             assert_eq!(engine.releases().len(), releases(engine.id()).len());
-            let latest = engine.releases()[0].version;
-            assert!(!engine.data_key(latest).is_empty());
+            if let Some(release) = engine.releases().first() {
+                assert!(!engine.data_key(release.version).is_empty());
+            }
         }
     }
 }
