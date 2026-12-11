@@ -299,7 +299,10 @@ async fn mcp_server_enforces_access_and_serves_tools() {
             "set_admin_password",
             json!({"engine": "qdrant", "password": "abcdef"}),
         ),
-        ("reset_data", json!({"engine": "qdrant", "confirm": "qdrant"})),
+        (
+            "reset_data",
+            json!({"engine": "qdrant", "confirm": "qdrant"}),
+        ),
     ] {
         let (is_error, message) = tool_text(&rpc(port, &token, call(tool, arguments)).await);
         assert!(

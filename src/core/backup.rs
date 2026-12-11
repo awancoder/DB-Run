@@ -120,6 +120,12 @@ fn write_archive(source: &Path, partial: &Path) -> io::Result<()> {
             let kind = entry.file_type()?;
             let child = relative.join(entry.file_name());
             let name = child.to_string_lossy().replace('\\', "/");
+            // Keep Unix permissions: PostgreSQL refuses a data folder that is not private.
+            #[cfg(unix)]
+            let options = {
+                use std::os::unix::fs::PermissionsExt;
+                options.unix_permissions(entry.metadata()?.permissions().mode() & 0o7777)
+            };
             if kind.is_dir() {
                 writer
                     .add_directory(format!("{name}/"), options)
@@ -151,6 +157,9 @@ fn zip_error(error: zip::result::ZipError) -> io::Error {
 pub fn extract(archive: &Path, destination: &Path) -> EngineResult<()> {
     let mut archive = ZipArchive::new(io::BufReader::new(fs::File::open(archive)?))?;
     fs::create_dir_all(destination)?;
+    // Folder permissions are applied last, so a read-only folder does not block its own contents.
+    #[cfg(unix)]
+    let mut folder_modes: Vec<(PathBuf, u32)> = Vec::new();
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index)?;
         let Some(relative) = entry.enclosed_name() else {
@@ -159,6 +168,10 @@ pub fn extract(archive: &Path, destination: &Path) -> EngineResult<()> {
         let target = destination.join(&relative);
         if entry.is_dir() {
             fs::create_dir_all(&target)?;
+            #[cfg(unix)]
+            if let Some(mode) = entry.unix_mode() {
+                folder_modes.push((target, mode & 0o7777));
+            }
             continue;
         }
         if let Some(parent) = target.parent() {
@@ -167,6 +180,16 @@ pub fn extract(archive: &Path, destination: &Path) -> EngineResult<()> {
         let mut output = io::BufWriter::new(fs::File::create(&target)?);
         io::copy(&mut entry, &mut output)?;
         output.flush()?;
+        #[cfg(unix)]
+        if let Some(mode) = entry.unix_mode() {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&target, fs::Permissions::from_mode(mode & 0o7777))?;
+        }
+    }
+    #[cfg(unix)]
+    for (folder, mode) in folder_modes.into_iter().rev() {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&folder, fs::Permissions::from_mode(mode))?;
     }
     Ok(())
 }
@@ -258,6 +281,32 @@ mod tests {
         assert_eq!(at(0), (1970, 1, 1, 0, 0, 0));
         assert_eq!(at(951_782_400), (2000, 2, 29, 0, 0, 0));
         assert_eq!(at(1_781_000_000), (2026, 6, 9, 10, 13, 20));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_backup_keeps_unix_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = tempfile::tempdir().unwrap();
+        let data = root.path().join("data");
+        fs::create_dir_all(data.join("store")).unwrap();
+        fs::write(data.join("store/PG_VERSION"), "17\n").unwrap();
+        fs::set_permissions(data.join("store"), fs::Permissions::from_mode(0o700)).unwrap();
+        fs::set_permissions(
+            data.join("store/PG_VERSION"),
+            fs::Permissions::from_mode(0o600),
+        )
+        .unwrap();
+
+        let archive = root.path().join("backup.zip");
+        create(&data, &archive).unwrap();
+        let restored = root.path().join("restored");
+        extract(&archive, &restored).unwrap();
+
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&restored.join("store")), 0o700);
+        assert_eq!(mode(&restored.join("store/PG_VERSION")), 0o600);
     }
 
     #[test]

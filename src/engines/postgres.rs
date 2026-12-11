@@ -579,6 +579,16 @@ impl DbEngine for Postgres {
 
     async fn start(&self, config: &InstanceConfig) -> EngineResult<Child> {
         portable::require_supported()?;
+        // PostgreSQL refuses to start when the data folder is open to other users, which can
+        // happen after a restore from an older backup that did not keep permissions.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let store = config.data_dir.join("store");
+            if store.is_dir() {
+                std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o700))?;
+            }
+        }
         let mut command = engine_command(config.binary_dir.join(SERVER));
         command
             .arg("-D")
