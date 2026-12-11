@@ -272,6 +272,8 @@ fn free_space(path: &Path) -> Option<u64> {
     }
     // SAFETY: `statvfs` succeeded, so the structure is initialised.
     let stats = unsafe { stats.assume_init() };
+    // The field types differ between platforms (u32 on macOS, u64 on Linux).
+    #[allow(clippy::unnecessary_cast)]
     Some((stats.f_bavail as u64).saturating_mul(stats.f_frsize as u64))
 }
 

@@ -231,6 +231,8 @@ pub struct AppConfig {
     pub databases: BTreeMap<EngineId, DatabaseConfig>,
 }
 
+// Not derivable: the default for `keep_running_on_exit` depends on the platform.
+#[allow(clippy::derivable_impls)]
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
