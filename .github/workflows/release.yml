@@ -85,11 +85,11 @@ jobs:
         if: matrix.kind == 'linux'
         run: |
           ldd target/release/dbrun
-          packaging/linux.sh "$VERSION" "${{ matrix.deb }}" "${{ matrix.platform }}" dist
+          bash packaging/linux.sh "$VERSION" "${{ matrix.deb }}" "${{ matrix.platform }}" dist
 
       - name: Package (macOS)
         if: matrix.kind == 'macos'
-        run: packaging/macos.sh "$VERSION" "${{ matrix.platform }}" dist
+        run: bash packaging/macos.sh "$VERSION" "${{ matrix.platform }}" dist
 
       - name: SHA-256
         shell: bash
