@@ -1,3 +1,3 @@
-Logo database di folder ini berasal dari Simple Icons (https://simpleicons.org, lisensi CC0).
-Nama dan logo adalah merek dagang pemiliknya masing-masing dan dipakai hanya untuk
-menandai database yang dijalankan aplikasi ini.
+The database logos in this folder come from Simple Icons (https://simpleicons.org, CC0 license).
+Names and logos are trademarks of their respective owners and are used only to label the
+databases this app runs.

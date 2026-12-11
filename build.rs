@@ -8,7 +8,7 @@ fn main() {
         resource
             .set_icon("assets/icon.ico")
             .set("ProductName", "DB Run")
-            .set("FileDescription", "DB Run - database lokal portabel")
+            .set("FileDescription", "DB Run - portable local databases")
             .set("InternalName", "dbrun")
             .set("OriginalFilename", "dbrun.exe");
         if let Err(error) = resource.compile() {

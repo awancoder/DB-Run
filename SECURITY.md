@@ -1,45 +1,44 @@
-# Keamanan / Security
+# Security
 
-## Model ancaman
+## Threat model
 
-DB Run adalah alat **lokal untuk satu pengguna**. Semua server database dan server MCP hanya
-mendengarkan `127.0.0.1`. Program lain milik pengguna yang sama di komputer itu dianggap tepercaya,
-sama seperti terhadap berkas di profil pengguna.
+DB Run is a **local, single-user tool**. All database servers and the MCP server listen only on
+`127.0.0.1`. Other programs run by the same user on that computer are trusted, just like they are
+with any file in the user's profile.
 
-## Yang dilindungi
+## What is protected
 
-* **Server MCP** (mati secara bawaan): hanya loopback, token bearer 256-bit wajib, `Host` dan
-  `Origin` harus loopback (melawan DNS rebinding), batas ukuran dan waktu. Izin tulis dan izin
-  pengelolaan terpisah dan mati secara bawaan. Mode baca-saja memakai pemeriksaan teks **dan**
-  transaksi baca-saja di server.
-* **Unduhan engine**: HTTPS saja, SHA-256 setiap arsip disematkan di katalog dan diperiksa
-  sebelum diekstrak, ekstraksi menolak path traversal, tautan simbolis, nama perangkat Windows,
-  dan arsip yang melebihi batas ukuran.
-* **PostgreSQL, MariaDB, Redis** memakai kata sandi acak per pemasangan.
+* **MCP server** (off by default): loopback only, a 256-bit bearer token is required, `Host` and
+  `Origin` must be loopback (against DNS rebinding), and requests are limited in size and time.
+  The write permission and the management permission are separate and both off by default.
+  Read-only mode uses a text check **and** a read-only transaction on the server.
+* **Engine downloads**: HTTPS only. The SHA-256 of every archive is pinned in the catalog and
+  verified before extraction. Extraction rejects path traversal, symbolic links, Windows device
+  names, and archives that exceed the size limit.
+* **PostgreSQL, MariaDB, and Redis** use a random password per installation.
 
-## Batasan yang perlu diketahui
+## Known limitations
 
-* **Kredensial disimpan sebagai teks polos** di profil pengguna: token MCP di `config.toml`, dan
-  kata sandi database di `.dbrun-password` dalam folder data (ikut masuk berkas cadangan). Lindungi
-  profil Windows Anda dan perlakukan cadangan sebagai rahasia.
-* **MongoDB dan Qdrant berjalan tanpa autentikasi** (hanya di `127.0.0.1`). Qdrant mendukung
-  `service.api_key` di berkas konfigurasinya; DB Run akan memakainya bila diisi.
-* **Kata sandi MariaDB terlihat di baris perintah beberapa detik** saat inisialisasi pertama,
-  karena `mariadb-install-db.exe` tidak menyediakan cara lain untuk menerimanya. Hanya proses
-  milik pengguna yang sama yang dapat melihatnya, dan proses itu juga dapat membaca
-  `.dbrun-password`.
-* PostgreSQL dijalankan dengan pengguna `postgres` (superuser) agar DB Run dapat mengelola
-  database. Daftar tolak mode baca-saja MCP menutup fungsi administrasi yang umum, tetapi
-  lapisan yang diandalkan adalah transaksi baca-saja di server.
-* Izin "Izinkan pengelolaan" memberi agen AI kendali penuh atas engine (termasuk menulis berkas
-  konfigurasi server). Aktifkan hanya untuk agen yang Anda percayai.
-* Binary rilis resmi ditandatangani hanya bila tertulis di catatan rilis; bila tidak, Windows
-  SmartScreen akan memperingatkan. Cocokkan SHA-256 di halaman rilis sebelum menjalankan.
-* Redis dipasang dari build komunitas `redis-windows`, bukan dari Redis Ltd (tidak ada build
-  Windows resmi).
+* **Credentials are stored as plain text** in the user profile: the MCP token in `config.toml`,
+  and database passwords in `.dbrun-password` inside the data folder (which is included in backup
+  files). Protect your Windows profile and treat backups as secrets.
+* **MongoDB and Qdrant run without authentication** (on `127.0.0.1` only). Qdrant supports
+  `service.api_key` in its config file; DB Run uses it when set.
+* **The MariaDB password is visible on the command line for a few seconds** during first-time
+  initialization, because `mariadb-install-db.exe` offers no other way to receive it. Only
+  processes of the same user can see it, and those can also read `.dbrun-password`.
+* PostgreSQL runs with the `postgres` user (a superuser) so DB Run can manage databases. The MCP
+  read-only deny list blocks common administration functions, but the layer to rely on is the
+  server-side read-only transaction.
+* The "Allow management" permission gives an AI agent full control over the engines (including
+  writing server config files). Enable it only for agents you trust.
+* Official release binaries are signed only when the release notes say so; otherwise Windows
+  SmartScreen will warn. Compare the SHA-256 on the release page before running.
+* Redis is installed from the community `redis-windows` build, not from Redis Ltd (there is no
+  official Windows build).
 
-## Melaporkan kerentanan
+## Reporting a vulnerability
 
-Kirim laporan secara privat lewat *GitHub Security Advisories* di repositori ini (tab
-**Security → Report a vulnerability**), jangan lewat issue publik. Sertakan versi DB Run, langkah
-untuk mereproduksi, dan dampaknya.
+Send reports privately through *GitHub Security Advisories* on this repository (the **Security**
+tab, then **Report a vulnerability**), not through public issues. Include the DB Run version,
+steps to reproduce, and the impact.

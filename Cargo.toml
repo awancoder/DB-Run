@@ -3,7 +3,7 @@ name = "dbrun"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
-description = "DB Run - database lokal portabel (PostgreSQL, MariaDB, MongoDB, Redis, Qdrant) dengan server MCP"
+description = "DB Run - portable local databases (PostgreSQL, MariaDB, MongoDB, Redis, Qdrant) with an MCP server"
 license = "MIT"
 publish = false
 

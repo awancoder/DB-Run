@@ -53,7 +53,7 @@ jobs:
           $version = "${{ github.ref_name }}".TrimStart("v")
           $name = "dbrun-$version-windows-x64"
           New-Item -ItemType Directory $name | Out-Null
-          Copy-Item target\release\dbrun.exe, LICENSE, README.md, THIRD-PARTY-NOTICES.md, SECURITY.md, CHANGELOG.md $name
+          Copy-Item target\release\dbrun.exe, LICENSE, README.md, README.id.md, THIRD-PARTY-NOTICES.md, SECURITY.md, CHANGELOG.md $name
           Compress-Archive -Path $name -DestinationPath "$name.zip"
           $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Set-Content -Encoding ascii "$name.zip.sha256"

@@ -2,14 +2,13 @@
 
 ## 0.1.0
 
-Rilis awal.
+Initial release.
 
-* Kelola PostgreSQL, MariaDB, MongoDB, Redis, dan Qdrant portabel di Windows: pasang banyak
-  versi, jalankan/hentikan, port, cadangan dingin, konfigurasi, dan log.
-* Penjelajah data per engine dan konsol kueri.
-* Server MCP lokal (opsional) untuk agen AI dengan tiga tingkat izin.
-* Ikon tray, "Jalankan saat komputer menyala", antarmuka Indonesia dan Inggris.
-* Unduhan engine diverifikasi SHA-256; satu instance DB Run per folder konfigurasi.
-* Exe aplikasi jendela (tanpa jendela console) dengan CRT statis: tidak butuh Visual C++
-  Redistributable.
-* Dibangun dengan gpui-kit 0.13 dan Rust 1.100 (dipatok lewat `rust-toolchain.toml`).
+* Manage portable PostgreSQL, MariaDB, MongoDB, Redis, and Qdrant on Windows: install multiple
+  versions, start/stop, ports, cold backups, configuration, and logs.
+* Per-engine data browser and query console.
+* Local MCP server (optional) for AI agents with three permission levels.
+* Tray icon, "Launch at startup", Indonesian and English interface.
+* Engine downloads are verified with SHA-256; one DB Run instance per config folder.
+* Windowed exe (no console window) with a static CRT: no Visual C++ Redistributable needed.
+* Built with gpui-kit 0.13 and Rust 1.100 (pinned through `rust-toolchain.toml`).
