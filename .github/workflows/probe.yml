@@ -1,0 +1,28 @@
+name: Probe PostgreSQL builds
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download
+        run: |
+          base=https://github.com/theseus-rs/postgresql-binaries/releases/download/17.12.0
+          for t in x86_64-unknown-linux-gnu x86_64-unknown-linux-musl; do
+            mkdir -p "$t"
+            curl -sSL "$base/postgresql-17.12.0-$t.tar.gz" | tar -xz -C "$t" --strip-components=1
+            echo "=== $t"
+            readelf -l "$t/bin/postgres" | grep -i interpreter || echo "no interpreter (static)"
+            objdump -T "$t/bin/postgres" | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1 || true
+            "$t/bin/postgres" --version || echo "RUN FAILED on ubuntu-22.04"
+            "$t/bin/initdb" --version || echo "INITDB FAILED"
+          done
+      - name: Debian 12 and Ubuntu 20.04 containers
+        run: |
+          for image in debian:12-slim ubuntu:20.04 debian:11-slim; do
+            echo "=== $image"
+            docker run --rm -v "$PWD:/w" "$image" /w/x86_64-unknown-linux-gnu/bin/postgres --version || echo "gnu FAILED on $image"
+            docker run --rm -v "$PWD:/w" "$image" /w/x86_64-unknown-linux-musl/bin/postgres --version || echo "musl FAILED on $image"
+          done
