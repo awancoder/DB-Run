@@ -319,7 +319,8 @@ async fn mcp_server_enforces_access_and_serves_tools() {
         &rpc(
             port,
             &token,
-            call("list_versions", json!({"engine": "redis"})),
+            // Qdrant has a package on every platform; Redis only on Windows.
+            call("list_versions", json!({"engine": "qdrant"})),
         )
         .await,
     );
