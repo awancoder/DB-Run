@@ -15,7 +15,7 @@ jobs:
     env:
       DBRUN_HOME: ${{ github.workspace }}\.e2e-home
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked --test admin_e2e --test browse_sql_e2e --test browse_kv_e2e --test browse_mongo_e2e --test mcp_e2e --test mcp_http --test download_checksum -- --ignored --nocapture --test-threads=1
