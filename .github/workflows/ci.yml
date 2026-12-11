@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Versi dipatok sama dengan rust-toolchain.toml.
       - uses: dtolnay/rust-toolchain@1.100.1
         with:
