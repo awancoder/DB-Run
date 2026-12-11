@@ -36,6 +36,34 @@ pub fn require_supported() -> io::Result<()> {
     }
 }
 
+/// Fail early with a clear message when the C library is older than a package was built for.
+/// Only Linux with glibc can be too old; other systems always pass.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+pub fn require_glibc(major: u32, minor: u32) -> EngineResult<()> {
+    // SAFETY: `gnu_get_libc_version` returns a pointer to a static NUL-terminated string.
+    let found = unsafe { std::ffi::CStr::from_ptr(libc::gnu_get_libc_version()) }
+        .to_string_lossy()
+        .into_owned();
+    let mut parts = found
+        .split('.')
+        .map(|part| part.parse::<u32>().unwrap_or(0));
+    let have = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
+    if have < (major, minor) {
+        return Err(crate::tf!(
+            "This database needs glibc {needed} or newer (for example Debian 12 or Ubuntu 24.04). This computer has glibc {found}.",
+            needed = format!("{major}.{minor}"),
+            found = found
+        )
+        .into());
+    }
+    Ok(())
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+pub fn require_glibc(_major: u32, _minor: u32) -> EngineResult<()> {
+    Ok(())
+}
+
 pub async fn install(
     destination: &Path,
     url: &str,

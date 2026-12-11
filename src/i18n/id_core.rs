@@ -191,6 +191,10 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Paket portable engine ini tidak tersedia untuk komputer ini",
     ),
     (
+        "This database needs glibc {needed} or newer (for example Debian 12 or Ubuntu 24.04). This computer has glibc {found}.",
+        "Database ini butuh glibc {needed} atau lebih baru (misalnya Debian 12 atau Ubuntu 24.04). Komputer ini memakai glibc {found}.",
+    ),
+    (
         "MariaDB did not become ready during initialization",
         "MariaDB tidak siap selama inisialisasi",
     ),

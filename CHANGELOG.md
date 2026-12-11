@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+* Linux (Debian/Ubuntu, x64 and arm64) and macOS (Apple Silicon and Intel) builds, in addition
+  to Windows. Releases ship `.deb` and `.tar.gz` for Linux and an ad-hoc signed `.app` in a `.zip`
+  for macOS.
+* Engine catalogs are now per platform, each archive pinned by SHA-256. PostgreSQL, MongoDB, and
+  Qdrant run on all platforms; MariaDB on Linux x64; Redis on Windows only (no official binaries
+  elsewhere).
+* Archive extraction supports symbolic and hard links on Unix, and only when they stay inside
+  the extraction folder.
+
 ## 0.1.0
 
 Initial release.

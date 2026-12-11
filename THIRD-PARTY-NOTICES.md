@@ -32,10 +32,10 @@ downloaded directly from its source and its SHA-256 is verified:
 
 | Engine | Source | Engine license |
 | --- | --- | --- |
-| PostgreSQL | EnterpriseDB (`get.enterprisedb.com`) | PostgreSQL License |
-| MariaDB | `archive.mariadb.org` | GPL-2.0 |
-| MongoDB | `fastdl.mongodb.org` | SSPL-1.0 |
-| Redis | `github.com/redis-windows/redis-windows` (community build, not an official Redis release) | BSD-3-Clause (6.2 and 7.2); RSALv2/SSPLv1 (7.4); RSALv2/SSPLv1/AGPLv3 (8.0 and later) |
+| PostgreSQL | Windows: EnterpriseDB (`get.enterprisedb.com`). Linux and macOS: `github.com/theseus-rs/postgresql-binaries` (community builds of the official source) | PostgreSQL License |
+| MariaDB | `archive.mariadb.org` (Windows and Linux x64 only) | GPL-2.0 |
+| MongoDB | `fastdl.mongodb.org` (macOS: 7.0 and later) | SSPL-1.0 |
+| Redis | `github.com/redis-windows/redis-windows` (community build, not an official Redis release; Windows only) | BSD-3-Clause (6.2 and 7.2); RSALv2/SSPLv1 (7.4); RSALv2/SSPLv1/AGPLv3 (8.0 and later) |
 | Qdrant | `github.com/qdrant/qdrant` | Apache-2.0 |
 
 Each engine's license applies to the user who installs it; read it before using the engine in a

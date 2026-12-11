@@ -21,6 +21,8 @@ The interface is available in English and Indonesian.
 
 * Redis publishes no official binaries outside Windows, and MariaDB publishes no macOS or
   Linux arm64 binaries, so those combinations are not offered.
+* PostgreSQL on Linux needs glibc 2.36 or newer (Debian 12, Ubuntu 24.04, or newer). Ubuntu 22.04
+  is too old for PostgreSQL but works for the other engines.
 * An internet connection is needed when installing a database version (the archive is downloaded
   from its official source).
 * Linux needs a desktop session with Vulkan (for example `mesa-vulkan-drivers`). The `.deb`

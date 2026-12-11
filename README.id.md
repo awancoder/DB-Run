@@ -2,31 +2,67 @@
 
 [English](README.md) | **Bahasa Indonesia**
 
-Database lokal portabel untuk Windows: pasang, jalankan, dan kelola **PostgreSQL, MariaDB,
-MongoDB, Redis, dan Qdrant** dari satu aplikasi, tanpa installer terpisah dan tanpa Docker.
+Database lokal portabel untuk Windows, Linux (Debian/Ubuntu), dan macOS: pasang, jalankan, dan
+kelola **PostgreSQL, MariaDB, MongoDB, Redis, dan Qdrant** dari satu aplikasi, tanpa installer
+terpisah dan tanpa Docker.
 Dilengkapi penjelajah data, konsol kueri, cadangan, ikon tray, dan server **MCP** opsional supaya
 agen AI (Claude Code, Cursor, VS Code, Codex) bisa membaca database lokal Anda dengan aman.
 
-*English: DB Run is a portable local database manager for Windows (PostgreSQL, MariaDB, MongoDB,
-Redis, Qdrant) with a data browser, query console, backups, tray icon and an optional MCP server
-for AI agents. The UI is available in Indonesian and English.*
+## Persyaratan dan platform yang didukung
 
-## Persyaratan
+| Platform | Paket | PostgreSQL | MariaDB | MongoDB | Redis | Qdrant |
+| --- | --- | --- | --- | --- | --- | --- |
+| Windows 10/11 x64 | `.zip` | ya | ya | ya | ya | ya |
+| Linux x64 (Debian, Ubuntu, dan lainnya) | `.deb`, `.tar.gz` | ya | ya | ya | tidak | ya |
+| Linux arm64 | `.deb`, `.tar.gz` | ya | tidak | ya | tidak | ya |
+| macOS Apple Silicon | `.zip` (aplikasi) | ya | tidak | ya (7.0+) | tidak | ya |
+| macOS Intel | `.zip` (aplikasi) | ya | tidak | ya (7.0+) | tidak | ya |
 
-* Windows 10/11 x64. Platform lain belum didukung (kodenya ada tetapi belum diuji).
-* Koneksi internet saat memasang sebuah versi database (arsipnya diunduh dari sumber resminya).
+* Redis tidak menerbitkan binary resmi selain untuk Windows, dan MariaDB tidak menerbitkan binary
+  untuk macOS maupun Linux arm64, jadi kombinasi itu tidak ditawarkan.
+* PostgreSQL di Linux butuh glibc 2.36 atau lebih baru (Debian 12, Ubuntu 24.04, atau lebih baru).
+  Ubuntu 22.04 terlalu lama untuk PostgreSQL, tetapi engine lainnya tetap berjalan.
+* Koneksi internet diperlukan saat memasang sebuah versi database (arsipnya diunduh dari sumber
+  resminya).
+* Linux butuh sesi desktop dengan Vulkan (misalnya `mesa-vulkan-drivers`). Paket `.deb` sudah
+  mendeklarasikan pustakanya; untuk `.tar.gz` pasang `libxkbcommon-x11-0`, `libwayland-client0`,
+  `libvulkan1`, `libfontconfig1`, dan `libssl3`.
+* Versi Linux dan macOS masih baru. Engine database diuji ujung ke ujung di mesin Linux dan macOS
+  sungguhan lewat CI, tetapi jendela aplikasinya jauh lebih sedikit diuji dibanding di Windows.
+  Mohon laporkan bila menemukan masalah.
 
 ## Pasang dan jalankan
+
+**Windows**
 
 1. Unduh `dbrun-<versi>-windows-x64.zip` dari halaman **Releases**, lalu ekstrak.
 2. Cocokkan SHA-256 dengan berkas `.sha256` di halaman rilis:
    `Get-FileHash dbrun-<versi>-windows-x64.zip`.
 3. Jalankan `dbrun.exe`. Windows SmartScreen dapat memperingatkan bila rilis belum ditandatangani
    (pilih *More info → Run anyway* setelah mencocokkan SHA-256).
-4. Pilih database di sidebar, pilih versi, klik **Pasang**, lalu **Jalankan**.
 
-Menutup jendela hanya menyembunyikannya ke tray; database tetap berjalan. Pilih **Keluar** (ikon di
-sidebar atau menu tray) untuk berhenti sepenuhnya. Hanya satu DB Run yang berjalan per folder
+**Debian / Ubuntu**
+
+```text
+sudo apt install ./dbrun_<versi>_amd64.deb
+dbrun
+```
+
+Atau ekstrak `dbrun-<versi>-linux-x64.tar.gz` lalu jalankan `./dbrun`.
+
+**macOS**
+
+1. Unduh `dbrun-<versi>-macos-arm64.zip` (Apple Silicon) atau `-macos-x64.zip` (Intel), lalu
+   ekstrak.
+2. Pindahkan `DB Run.app` ke Applications. Aplikasi ini belum dinotarisasi, jadi saat pertama
+   dibuka klik kanan lalu pilih **Open**, atau jalankan
+   `xattr -dr com.apple.quarantine "/Applications/DB Run.app"`.
+
+Lalu pilih database di sidebar, pilih versi, klik **Pasang**, kemudian **Jalankan**.
+
+Di Windows, menutup jendela hanya menyembunyikannya ke tray; database tetap berjalan. Pilih **Keluar**
+(ikon di sidebar atau menu tray) untuk berhenti sepenuhnya. Di Linux dan macOS tidak ada ikon tray,
+jadi menutup jendela berarti keluar dari DB Run dan menghentikan database yang dijalankannya. Hanya satu DB Run yang berjalan per folder
 konfigurasi: membuka yang kedua akan menampilkan jendela yang sudah ada.
 
 | Engine | Port bawaan | Autentikasi |

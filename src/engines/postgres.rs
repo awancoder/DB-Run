@@ -75,38 +75,38 @@ const LINUX_X64: &[Release] = &[
     Release::new(
         "19.0",
         Channel::Stable,
-        100,
-        "5bbea18a2a2d68ac33918a996d0d7f5dc7a1088d4dbddb21260e12126ab11076",
+        39,
+        "ec7044fb9e2f1126383a869e463c8028d403d161c6a4a88501f43ca64112b623",
     ),
     Release::new(
         "18.7",
         Channel::Stable,
-        99,
-        "d1aa6f1a7bd9b746897562e73e99c0e66a099038faeda69d60c3cb00c157faa1",
+        39,
+        "53ca01952cb581145e4fb16b6b3b675da345a82879f350707b9f65863a0642f4",
     ),
     Release::new(
         "17.12",
         Channel::Stable,
-        100,
-        "7d8c14c474d12d3521847a35d139e19af874802505965e05d5e939e267717c50",
+        38,
+        "af316b6e42266ec0a153bdc9194e0b1b5f12c9ce4f0b13d9a96dfca77d9aaecc",
     ),
     Release::new(
         "16.16",
         Channel::Stable,
-        99,
-        "013aa34f51d305392a645c5ae0d8c0dfd5a3aef028d29faa01ee6825b503c57d",
+        38,
+        "f668fbc685cdcb71d6a82f57035bed7d97b059e2d8a1d3adf317ec36c5e861d2",
     ),
     Release::new(
         "15.20",
         Channel::Stable,
-        39,
-        "a1eb7bf91ce459bebe5d6b7c33b730127b9c9a5e8462254688c77c2fd92c181f",
+        37,
+        "2eec5422941fc12339d86c18542753a6b3ca6822149b18d036a05717d5f58e26",
     ),
     Release::new(
         "14.25",
         Channel::Stable,
-        28,
-        "841b13ce0c9e0e7923f9edfb97251151a25c4f6521eb774535ba8b83d3bc0b6c",
+        29,
+        "1eec1ed02ee719ba18ebcfbcb536eea76fa543c0f21b1e5cc4c9b089bd7e44bb",
     ),
 ];
 
@@ -114,38 +114,38 @@ const LINUX_ARM64: &[Release] = &[
     Release::new(
         "19.0",
         Channel::Stable,
-        98,
-        "baefb622ca278e5568dac317e10ef8b2d5321eefa5c09c8cf01398766d709d32",
+        38,
+        "256ae47d0e9e0e6e22586643e10ed554b54d5679b6f401ef63d09a0fbc3368d2",
     ),
     Release::new(
         "18.7",
         Channel::Stable,
-        97,
-        "5bb1730daec296f2162ab32f7f6ac418920a565ce9110675103c70d1f25d47a0",
+        38,
+        "6fcf45163aa044fe58597885b0e27c4b1614c53ad088d4d0ebbbfdf5df510eaf",
     ),
     Release::new(
         "17.12",
         Channel::Stable,
-        98,
-        "82c5331d3c9b3c3041c6bb19369f5d07372045141e44793e22c37fa7d1562db4",
+        38,
+        "9b3ca376cbdecb297711f9b09bfe834ae0f7c231042de58b7cb4bb2c0a526301",
     ),
     Release::new(
         "16.16",
         Channel::Stable,
-        97,
-        "597ace415c919ddd32af353b9f8e0391bb1d7e0e0fba244dcdfe72b1c842d484",
+        37,
+        "05f13472e1da9df11e801fc7b1ad92408ba02fb6af7f7cbaffd346934a5e5b0a",
     ),
     Release::new(
         "15.20",
         Channel::Stable,
-        39,
-        "b8f898bd7e430b3459109419aac39b73e8c762cd30f341f3f018763a19386c95",
+        37,
+        "e53127a4c665c2a9e3f4c4d32cb01cb23d393706e2a86b7151d570e9d55d17cb",
     ),
     Release::new(
         "14.25",
         Channel::Stable,
         28,
-        "789fd6da7ed3c41f7e2349180f8e997ff77e2189c5f7d47c080b1c4f5090c05e",
+        "c18314d8ff6f44b7b2f2558bd4faec70026d396e04722e8b97f9178ace0ad45c",
     ),
 ];
 
@@ -252,10 +252,10 @@ fn package(version: &str) -> (String, ArchiveFormat) {
     {
         use crate::core::platform::{CURRENT, Platform};
         let target = match CURRENT {
-            Some(Platform::LinuxArm64) => "aarch64-unknown-linux-musl",
+            Some(Platform::LinuxArm64) => "aarch64-unknown-linux-gnu",
             Some(Platform::MacosArm64) => "aarch64-apple-darwin",
             Some(Platform::MacosX64) => "x86_64-apple-darwin",
-            _ => "x86_64-unknown-linux-musl",
+            _ => "x86_64-unknown-linux-gnu",
         };
         (
             format!(
@@ -539,6 +539,8 @@ impl DbEngine for Postgres {
         progress: &(dyn Fn(InstallProgress) + Send + Sync),
     ) -> EngineResult<()> {
         portable::require_supported()?;
+        // The bundled Linux libraries need glibc 2.36 (Debian 12, Ubuntu 24.04).
+        portable::require_glibc(2, 36)?;
         let (url, format) = package(release.version);
         portable::install(
             &config.binary_dir,
