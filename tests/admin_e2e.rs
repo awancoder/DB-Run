@@ -56,7 +56,15 @@ async fn start(manager: &DatabaseManager, id: EngineId) -> Result<(), Error> {
         matches!(status, EngineStatus::Running { .. }),
         "{id:?} did not start"
     );
-    assert!(wait_for_port(port_of(id)).await, "{id:?} is not listening");
+    if !wait_for_port(port_of(id)).await {
+        // Show what the server said, so a failure on a CI machine can be diagnosed.
+        if let Ok(logs) = manager.subscribe_logs(id) {
+            for entry in logs.history {
+                eprintln!("[{id:?} log] {}", entry.message);
+            }
+        }
+        panic!("{id:?} is not listening");
+    }
     Ok(())
 }
 
