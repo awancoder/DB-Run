@@ -222,7 +222,7 @@ export default [
     "website": null,
     "googlePlay": null,
     "appStore": null,
-    "download": null,
+    "download": "https://github.com/awancoder/DB-Run/releases",
     "mozillaAddOn": null,
     "chromeWebStore": null,
     "facebookGroup": null,
