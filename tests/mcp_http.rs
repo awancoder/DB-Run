@@ -227,7 +227,7 @@ async fn mcp_server_enforces_access_and_serves_tools() {
         &rpc(
             port,
             &token,
-            call("run_query", json!({"engine": "redis", "query": "GET a"})),
+            call("run_query", json!({"engine": "qdrant", "query": "GET a"})),
         )
         .await,
     );
@@ -242,7 +242,7 @@ async fn mcp_server_enforces_access_and_serves_tools() {
     );
     assert!(is_error && message.as_str().unwrap().contains("postgres"));
     let (is_error, _) =
-        tool_text(&rpc(port, &token, call("read_rows", json!({"engine": "redis"}))).await);
+        tool_text(&rpc(port, &token, call("read_rows", json!({"engine": "qdrant"}))).await);
     assert!(is_error);
     let missing = json_of(&rpc(port, &token, call("drop_everything", json!({}))).await);
     assert_eq!(missing["error"]["code"], -32602);
@@ -276,30 +276,30 @@ async fn mcp_server_enforces_access_and_serves_tools() {
     for (tool, arguments) in [
         (
             "control_engine",
-            json!({"engine": "redis", "action": "start"}),
+            json!({"engine": "qdrant", "action": "start"}),
         ),
         (
             "manage_version",
-            json!({"engine": "redis", "action": "install"}),
+            json!({"engine": "qdrant", "action": "install"}),
         ),
         (
             "manage_database",
             json!({"engine": "postgres", "action": "drop", "name": "x", "confirm": "x"}),
         ),
-        ("get_config", json!({"engine": "redis"})),
+        ("get_config", json!({"engine": "qdrant"})),
         (
             "update_config",
-            json!({"engine": "redis", "settings": {"port": "1"}}),
+            json!({"engine": "qdrant", "settings": {"port": "1"}}),
         ),
         (
             "manage_backup",
-            json!({"engine": "redis", "action": "create"}),
+            json!({"engine": "qdrant", "action": "create"}),
         ),
         (
             "set_admin_password",
-            json!({"engine": "redis", "password": "abcdef"}),
+            json!({"engine": "qdrant", "password": "abcdef"}),
         ),
-        ("reset_data", json!({"engine": "redis", "confirm": "redis"})),
+        ("reset_data", json!({"engine": "qdrant", "confirm": "qdrant"})),
     ] {
         let (is_error, message) = tool_text(&rpc(port, &token, call(tool, arguments)).await);
         assert!(
@@ -334,22 +334,22 @@ async fn mcp_server_enforces_access_and_serves_tools() {
     let reasons = [
         (
             "control_engine",
-            json!({"engine": "redis", "action": "start"}),
+            json!({"engine": "qdrant", "action": "start"}),
             "not installed",
         ),
         (
             "control_engine",
-            json!({"engine": "redis", "action": "explode"}),
+            json!({"engine": "qdrant", "action": "explode"}),
             "start, stop or restart",
         ),
         (
             "manage_version",
-            json!({"engine": "redis", "action": "install", "version": "0.0.1"}),
+            json!({"engine": "qdrant", "action": "install", "version": "0.0.1"}),
             "not in the catalog",
         ),
         (
             "manage_version",
-            json!({"engine": "redis", "action": "uninstall", "version": "8.12.2"}),
+            json!({"engine": "qdrant", "action": "uninstall", "version": "1.20.3"}),
             "confirm",
         ),
         (
@@ -359,19 +359,19 @@ async fn mcp_server_enforces_access_and_serves_tools() {
         ),
         (
             "reset_data",
-            json!({"engine": "redis", "confirm": "nope"}),
+            json!({"engine": "qdrant", "confirm": "nope"}),
             "confirm",
         ),
-        ("update_config", json!({"engine": "redis"}), "exactly one"),
+        ("update_config", json!({"engine": "qdrant"}), "exactly one"),
         (
             "update_config",
-            json!({"engine": "redis", "reset": true}),
+            json!({"engine": "qdrant", "reset": true}),
             "confirm",
         ),
-        ("configure_engine", json!({"engine": "redis"}), "port"),
+        ("configure_engine", json!({"engine": "qdrant"}), "port"),
         (
             "manage_backup",
-            json!({"engine": "redis", "action": "restore", "file": "x.zip"}),
+            json!({"engine": "qdrant", "action": "restore", "file": "x.zip"}),
             "confirm",
         ),
     ];
@@ -463,7 +463,7 @@ async fn mcp_installs_and_uninstalls_a_version_in_the_background() {
             &token,
             call(
                 "manage_version",
-                json!({"engine": "redis", "action": "install"}),
+                json!({"engine": "qdrant", "action": "install"}),
             ),
         )
         .await,
@@ -479,7 +479,7 @@ async fn mcp_installs_and_uninstalls_a_version_in_the_background() {
             &token,
             call(
                 "manage_version",
-                json!({"engine": "redis", "action": "install"}),
+                json!({"engine": "qdrant", "action": "install"}),
             ),
         )
         .await,
@@ -518,14 +518,14 @@ async fn mcp_installs_and_uninstalls_a_version_in_the_background() {
             &token,
             call(
                 "manage_version",
-                json!({"engine": "redis", "action": "uninstall", "version": version}),
+                json!({"engine": "qdrant", "action": "uninstall", "version": version}),
             ),
         )
         .await,
     );
     assert!(is_error, "uninstall needs confirm");
     let (is_error, reply) = tool_text(
-        &rpc(port, &token, call("manage_version", json!({"engine": "redis", "action": "uninstall", "version": version, "confirm": version}))).await,
+        &rpc(port, &token, call("manage_version", json!({"engine": "qdrant", "action": "uninstall", "version": version, "confirm": version}))).await,
     );
     assert!(!is_error, "{reply}");
     let (_, overview) = tool_text(&rpc(port, &token, call("list_databases", json!({}))).await);
