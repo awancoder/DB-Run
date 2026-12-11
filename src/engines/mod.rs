@@ -1,0 +1,136 @@
+//! Database-specific implementations of `DbEngine`.
+
+pub mod mariadb;
+pub mod mongodb;
+pub mod postgres;
+pub mod qdrant;
+pub mod redis;
+
+mod mongo_browse;
+mod mongo_bson;
+mod mongo_client;
+mod portable;
+mod process;
+mod redis_client;
+mod sqlgrid;
+
+/// Aturan kata sandi yang boleh dipakai; mengembalikan alasan penolakan atau `None`.
+pub use portable::password_problem;
+
+use crate::core::{
+    config::EngineId,
+    engine::{DbEngine, Release},
+};
+
+#[cfg(windows)]
+#[doc(hidden)]
+pub use process::{STOP_HELPER_ARGUMENT, stop_from_console_helper};
+
+pub fn registered() -> Vec<Box<dyn DbEngine>> {
+    vec![
+        Box::new(qdrant::Qdrant),
+        Box::new(postgres::Postgres),
+        Box::new(mariadb::MariaDb),
+        Box::new(mongodb::MongoDb),
+        Box::new(redis::Redis),
+    ]
+}
+
+/// Katalog versi sebuah engine, dari yang terbaru.
+pub fn releases(id: EngineId) -> &'static [Release] {
+    match id {
+        EngineId::Qdrant => qdrant::RELEASES,
+        EngineId::Postgres => postgres::RELEASES,
+        EngineId::MariaDb => mariadb::RELEASES,
+        EngineId::MongoDb => mongodb::RELEASES,
+        EngineId::Redis => redis::RELEASES,
+    }
+}
+
+pub fn supported(id: EngineId) -> bool {
+    match id {
+        EngineId::Qdrant => qdrant::supported(),
+        _ => portable::WINDOWS_X64,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_release_has_a_pinned_sha256() {
+        for id in crate::core::config::EngineId::ALL {
+            for release in releases(id) {
+                assert!(
+                    release.sha256.len() == 64
+                        && release
+                            .sha256
+                            .bytes()
+                            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+                    "{id:?} {} has no valid SHA-256",
+                    release.version
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn config_hints_are_translated() {
+        for engine in registered() {
+            if let Some(hint) = engine.config_hint() {
+                assert!(crate::i18n::has_translation(hint), "{hint}");
+            }
+        }
+    }
+
+    #[test]
+    fn config_fields_are_translated_and_have_unique_keys() {
+        for engine in registered() {
+            let mut keys = std::collections::HashSet::new();
+            for field in engine.config_fields() {
+                assert!(keys.insert(field.key), "{:?}: {}", engine.id(), field.key);
+                assert!(crate::i18n::has_translation(field.label), "{}", field.label);
+                assert!(crate::i18n::has_translation(field.tip), "{}", field.tip);
+                assert!(
+                    engine.config_syntax().is_some(),
+                    "{:?} has fields but no syntax",
+                    engine.id()
+                );
+            }
+        }
+    }
+
+    use std::collections::HashSet;
+
+    use super::*;
+    use crate::core::engine::latest_stable;
+
+    #[test]
+    fn catalogs_keep_the_versions_older_installs_depend_on() {
+        for id in EngineId::ALL {
+            let releases = releases(id);
+            let versions: HashSet<_> = releases.iter().map(|release| release.version).collect();
+            assert_eq!(
+                versions.len(),
+                releases.len(),
+                "{id:?} has duplicate versions"
+            );
+            assert!(
+                versions.contains(id.legacy_version()),
+                "{id:?} lost the version that existing installs were migrated to"
+            );
+            assert!(
+                latest_stable(releases).is_some(),
+                "{id:?} has no stable release"
+            );
+        }
+    }
+
+    #[test]
+    fn registered_engines_expose_their_catalog() {
+        for engine in registered() {
+            assert_eq!(engine.releases().len(), releases(engine.id()).len());
+            let latest = engine.releases()[0].version;
+            assert!(!engine.data_key(latest).is_empty());
+        }
+    }
+}

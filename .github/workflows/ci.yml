@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      # Versi dipatok sama dengan rust-toolchain.toml.
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: Exe tidak boleh bergantung pada Visual C++ Redistributable
+        shell: pwsh
+        run: |
+          cargo build --release --locked
+          $bytes = [IO.File]::ReadAllBytes("target\release\dbrun.exe")
+          $text = [Text.Encoding]::ASCII.GetString($bytes)
+          if ($text -match '(?i)vcruntime140|msvcp140') { throw "dbrun.exe masih memuat DLL runtime Visual C++" }
+          $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+          $subsystem = [BitConverter]::ToUInt16($bytes, $pe + 24 + 68)
+          if ($subsystem -ne 2) { throw "dbrun.exe harus berupa aplikasi jendela (subsystem 2), bukan $subsystem" }

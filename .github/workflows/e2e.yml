@@ -1,0 +1,21 @@
+# Uji sungguhan: memasang dan menjalankan server database asli. Lambat dan memakai jaringan,
+# jadi hanya dijalankan manual dari tab Actions.
+name: E2E (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      DBRUN_HOME: ${{ github.workspace }}\.e2e-home
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --test admin_e2e --test browse_sql_e2e --test browse_kv_e2e --test browse_mongo_e2e --test mcp_e2e --test mcp_http --test download_checksum -- --ignored --nocapture --test-threads=1

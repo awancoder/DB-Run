@@ -1,0 +1,4 @@
+# CRT dikaitkan statis: exe tidak membutuhkan "Visual C++ Redistributable" di komputer pengguna
+# (tanpa ini exe gagal start dengan "vcruntime140.dll was not found" di Windows yang bersih).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

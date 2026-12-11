@@ -1,0 +1,5 @@
+# Versi Rust dipatok supaya build lokal, CI, dan rilis identik. gpui-kit 0.13 butuh Rust 1.100+.
+# Naikkan angka ini (dan `rust-version` di Cargo.toml) hanya dengan sengaja.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]

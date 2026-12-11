@@ -1,0 +1,16 @@
+# Pengecekan kerentanan dependensi (`cargo audit`). Tidak ada kerentanan (0 vulnerability).
+# Yang diabaikan di bawah hanya peringatan "unmaintained" (bukan celah keamanan) yang dibawa
+# oleh gpui itu sendiri, jadi tidak bisa diperbaiki dari proyek ini. Tinjau ulang setiap kali
+# gpui-kit dinaikkan; hapus entri yang sudah tidak muncul.
+[advisories]
+ignore = [
+    # Terpasang di build Windows (dibawa gpui-base, gpui-component, gpui-pre).
+    "RUSTSEC-2024-0384", # instant
+    "RUSTSEC-2024-0436", # paste (proc-macro, hanya saat kompilasi)
+    "RUSTSEC-2026-0192", # ttf-parser
+    # Hanya ada di Cargo.lock untuk platform lain (Linux); tidak ikut build Windows.
+    "RUSTSEC-2025-0134", # rustls-pemfile
+    "RUSTSEC-2026-0371", # zbus_names
+    "RUSTSEC-2026-0370", # zvariant
+    "RUSTSEC-2026-0372", # zvariant_derive
+]

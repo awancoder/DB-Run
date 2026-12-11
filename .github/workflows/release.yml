@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      # Versi dipatok sama dengan rust-toolchain.toml.
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tag harus sama dengan versi di Cargo.toml
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            throw "Tag ${{ github.ref_name }} tidak sama dengan versi Cargo.toml ($version)"
+          }
+
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+
+      # Opsional: tanda tangan Authenticode bila secret berikut diisi. Tanpa itu rilis tetap
+      # dibuat tanpa tanda tangan (SmartScreen akan memperingatkan; README menjelaskan).
+      - name: Tanda tangani dbrun.exe (jika ada sertifikat)
+        shell: pwsh
+        env:
+          CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if (-not $env:CERT_PFX_BASE64) { Write-Host "Tanpa sertifikat: dilewati."; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_PFX_BASE64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $signtool.FullName sign /f $pfx /p $env:CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 target\release\dbrun.exe
+          if ($LASTEXITCODE -ne 0) { throw "signtool gagal" }
+          Remove-Item $pfx
+
+      - name: Kemas dan hitung SHA-256
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $name = "dbrun-$version-windows-x64"
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item target\release\dbrun.exe, LICENSE, README.md, THIRD-PARTY-NOTICES.md, SECURITY.md, CHANGELOG.md $name
+          Compress-Archive -Path $name -DestinationPath "$name.zip"
+          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Set-Content -Encoding ascii "$name.zip.sha256"
+          "ASSET=$name.zip" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+
+      - name: Buat GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" "$env:ASSET" "$env:ASSET.sha256" `
+            --title "DB Run ${{ github.ref_name }}" --generate-notes --verify-tag --prerelease
