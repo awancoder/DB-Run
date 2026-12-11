@@ -11,58 +11,116 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  release:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest, platform: windows-x64, kind: windows }
+          # Linux is built on the oldest runner image so the binary runs on older distributions.
+          - { os: ubuntu-22.04, platform: linux-x64, kind: linux, deb: amd64 }
+          - { os: ubuntu-22.04-arm, platform: linux-arm64, kind: linux, deb: arm64 }
+          - { os: macos-latest, platform: macos-arm64, kind: macos }
+          - { os: macos-15-intel, platform: macos-x64, kind: macos }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-      # Versi dipatok sama dengan rust-toolchain.toml.
+      # Same version as rust-toolchain.toml.
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.platform }}
 
-      - name: Tag harus sama dengan versi di Cargo.toml
-        shell: pwsh
+      - name: Tag must match the version in Cargo.toml
+        shell: bash
         run: |
-          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
-          if ("v$version" -ne "${{ github.ref_name }}") {
-            throw "Tag ${{ github.ref_name }} tidak sama dengan versi Cargo.toml ($version)"
-          }
+          version="$(grep -m1 -E '^version\s*=' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          if [ "v$version" != "${{ github.ref_name }}" ]; then
+            echo "Tag ${{ github.ref_name }} does not match Cargo.toml version ($version)"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Linux system libraries
+        if: matrix.kind == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang cmake pkg-config libssl-dev libfontconfig-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libxcb1-dev libxcb-xkb-dev libvulkan-dev libasound2-dev libzstd-dev
 
       - run: cargo test --locked
       - run: cargo build --release --locked
 
-      # Opsional: tanda tangan Authenticode bila secret berikut diisi. Tanpa itu rilis tetap
-      # dibuat tanpa tanda tangan (SmartScreen akan memperingatkan; README menjelaskan).
-      - name: Tanda tangani dbrun.exe (jika ada sertifikat)
+      # Optional Authenticode signature when the secrets below are set. Without them the release
+      # is built unsigned (SmartScreen will warn; the README explains).
+      - name: Sign dbrun.exe (if a certificate is configured)
+        if: matrix.kind == 'windows'
         shell: pwsh
         env:
           CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          if (-not $env:CERT_PFX_BASE64) { Write-Host "Tanpa sertifikat: dilewati."; exit 0 }
+          if (-not $env:CERT_PFX_BASE64) { Write-Host "No certificate: skipped."; exit 0 }
           $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_PFX_BASE64))
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
           & $signtool.FullName sign /f $pfx /p $env:CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 target\release\dbrun.exe
-          if ($LASTEXITCODE -ne 0) { throw "signtool gagal" }
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed" }
           Remove-Item $pfx
 
-      - name: Kemas dan hitung SHA-256
+      - name: Package (Windows)
+        if: matrix.kind == 'windows'
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
-          $name = "dbrun-$version-windows-x64"
+          $name = "dbrun-$env:VERSION-windows-x64"
           New-Item -ItemType Directory $name | Out-Null
           Copy-Item target\release\dbrun.exe, LICENSE, README.md, README.id.md, THIRD-PARTY-NOTICES.md, SECURITY.md, CHANGELOG.md $name
-          Compress-Archive -Path $name -DestinationPath "$name.zip"
-          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
-          "$hash  $name.zip" | Set-Content -Encoding ascii "$name.zip.sha256"
-          "ASSET=$name.zip" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -Path $name -DestinationPath "dist/$name.zip"
 
-      - name: Buat GitHub Release
-        shell: pwsh
+      - name: Package (Linux)
+        if: matrix.kind == 'linux'
+        run: |
+          ldd target/release/dbrun
+          packaging/linux.sh "$VERSION" "${{ matrix.deb }}" "${{ matrix.platform }}" dist
+
+      - name: Package (macOS)
+        if: matrix.kind == 'macos'
+        run: packaging/macos.sh "$VERSION" "${{ matrix.platform }}" dist
+
+      - name: SHA-256
+        shell: bash
+        run: |
+          cd dist
+          for f in *; do
+            if command -v sha256sum >/dev/null; then sum="$(sha256sum "$f" | cut -d' ' -f1)"; else sum="$(shasum -a 256 "$f" | cut -d' ' -f1)"; fi
+            echo "$sum  $f" > "$f.sha256"
+          done
+          ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" "$env:ASSET" "$env:ASSET.sha256" `
+          ls -l dist
+          gh release create "${{ github.ref_name }}" dist/* \
             --title "DB Run ${{ github.ref_name }}" --generate-notes --verify-tag --prerelease
