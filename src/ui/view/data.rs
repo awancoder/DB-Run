@@ -19,6 +19,7 @@ use gpui_kit::{
         button::{Button, ButtonVariants as _},
         input::{Editor, Input},
         menu::{DropdownMenu as _, PopupMenuItem},
+        resizable::{h_resizable, resizable_panel},
         scroll::Scrollbar,
         tab::{Tab, TabBar},
         table::TableState,
@@ -112,6 +113,12 @@ fn data_hint(p: Palette, text: impl Into<gpui_kit::SharedString>) -> Div {
         .child(muted(p, text))
 }
 
+/// Lebar awal panel kiri (daftar tabel/key) di tab Data, dan batas saat digeser. Batas bawah
+/// masih memuat judul dengan tombol segarkan serta kolom cari.
+const SIDEBAR_DEFAULT_WIDTH: f32 = 200.;
+const SIDEBAR_MIN_WIDTH: f32 = 160.;
+const SIDEBAR_MAX_WIDTH: f32 = 560.;
+
 impl Desktop {
     pub(super) fn data_panel(&self, p: Palette, database: &Database, cx: &Context<Self>) -> Div {
         let id = database.id;
@@ -143,12 +150,24 @@ impl Desktop {
         }
         // Tinggi tersisa di bawah judul dan tab halaman.
         let height = (self.viewport_height - 215.).max(440.);
-        row()
-            .gap_3()
-            .h(px(height))
-            .items_stretch()
-            .child(self.data_sidebar(p, id, state, cx))
-            .child(self.data_main(p, id, state, cx))
+        // Pembatas di antara keduanya bisa digeser. Lebar panel kiri bertahan saat jendela
+        // diubah ukurannya (`fixed`), dan diingat selama halaman Data tetap tampil.
+        column().h(px(height)).child(
+            h_resizable("data-split")
+                .child(
+                    resizable_panel()
+                        .size(px(SIDEBAR_DEFAULT_WIDTH))
+                        .size_range(px(SIDEBAR_MIN_WIDTH)..px(SIDEBAR_MAX_WIDTH))
+                        .fixed()
+                        .pr_1p5()
+                        .child(self.data_sidebar(p, id, state, cx)),
+                )
+                .child(
+                    resizable_panel()
+                        .pl_1p5()
+                        .child(self.data_main(p, id, state, cx)),
+                ),
+        )
     }
 
     // ---- Panel kiri ---------------------------------------------------------------------------
@@ -166,8 +185,7 @@ impl Desktop {
             return self.manage_sidebar(p, id, state, title, cx);
         }
         panel(p)
-            .w(px(264.))
-            .flex_none()
+            .w_full()
             .h_full()
             .overflow_hidden()
             .child(
@@ -263,8 +281,7 @@ impl Desktop {
     ) -> Div {
         let busy = state.loading.objects || state.loading.containers;
         panel(p)
-            .w(px(264.))
-            .flex_none()
+            .w_full()
             .h_full()
             .overflow_hidden()
             .child(
