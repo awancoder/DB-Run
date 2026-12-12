@@ -46,7 +46,7 @@ jobs:
           import -window root shot-click.png || true
           cat gui.log | head -60
           kill "$pid" 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: gui-linux
@@ -74,7 +74,7 @@ jobs:
           screencapture -x shot-home.png || true
           cat gui.log | head -60
           kill "$pid" 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: gui-macos
