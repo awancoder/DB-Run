@@ -18,7 +18,7 @@ use gpui_kit::{
         button::{Button, ButtonVariant, ButtonVariants as _},
         input::{Editor, Input, InputState},
         progress::Progress,
-        scroll::ScrollableElement as _,
+        scroll::{ScrollableElement as _, ScrollbarMode},
         switch::Switch,
         tab::{Tab, TabBar},
         tag::Tag,
@@ -199,6 +199,9 @@ pub fn apply_theme(preference: ThemePreference, cx: &mut App) {
         theme.radius = px(6.);
         theme.radius_lg = px(8.);
         theme.shadow = false;
+        // Windows 11 menyembunyikan scrollbar sampai digulir, sehingga daftar engine yang melebihi
+        // tinggi jendela tampak terpotong tanpa petunjuk. Dibuat selalu terlihat.
+        theme.scrollbar_mode = ScrollbarMode::Always;
 
         theme.colors.background = rgb(palette.canvas).into();
         theme.colors.foreground = rgb(palette.ink).into();
