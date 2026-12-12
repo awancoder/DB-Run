@@ -289,7 +289,7 @@ pub fn pick_container(
         BrowseKind::Mongo => list
             .iter()
             .find(|container| !MONGO_SYSTEM.contains(&container.name.to_lowercase().as_str())),
-        BrowseKind::Redis | BrowseKind::Qdrant => None,
+        BrowseKind::Redis | BrowseKind::Qdrant | BrowseKind::Elastic => None,
     };
     preferred
         .or_else(|| list.first())

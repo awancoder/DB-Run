@@ -29,7 +29,6 @@ use super::{
     orphan,
 };
 
-const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 const LOG_CAPACITY: usize = 500;
 const MAX_LOG_LINE_BYTES: usize = 8 * 1024;
 
@@ -154,6 +153,8 @@ pub struct Capabilities {
     pub syntax: Option<Syntax>,
     pub fields: &'static [Field],
     pub admin: AdminFeatures,
+    /// Ada berkas konfigurasi yang bisa diedit.
+    pub config_file: bool,
 }
 
 /// Bahan untuk membuka klien baris perintah atau dasbor sebuah database.
@@ -808,6 +809,7 @@ impl DatabaseManager {
             syntax: engine.config_syntax(),
             fields: engine.config_fields(),
             admin: engine.admin_features(),
+            config_file: engine.has_config_file(),
         })
     }
 
@@ -1148,7 +1150,7 @@ impl DatabaseManager {
                 if process.try_wait()?.is_none() {
                     let instance = installed_database(&*self.config.lock().await, id)?.instance();
                     let pid = process.id().unwrap_or_default();
-                    let graceful = timeout(SHUTDOWN_TIMEOUT, async {
+                    let graceful = timeout(slot.engine.shutdown_timeout(), async {
                         if let Err(error) = slot.engine.stop(&instance, pid).await {
                             slot.logs.push(
                                 LogSource::Manager,
@@ -1169,8 +1171,10 @@ impl DatabaseManager {
                         Err(_) => {
                             slot.logs.push(
                                 LogSource::Manager,
-                                t("The database did not stop after 5 seconds. Forcing it to stop.")
-                                    .into(),
+                                crate::tf!(
+                                    "The database did not stop after {seconds} seconds. Forcing it to stop.",
+                                    seconds = slot.engine.shutdown_timeout().as_secs()
+                                ),
                             );
                             process.kill().await?;
                         }
@@ -1181,7 +1185,7 @@ impl DatabaseManager {
                 let pid = *pid;
                 if orphan::is_alive(pid) {
                     let instance = installed_database(&*self.config.lock().await, id)?.instance();
-                    let graceful = timeout(SHUTDOWN_TIMEOUT, async {
+                    let graceful = timeout(slot.engine.shutdown_timeout(), async {
                         if let Err(error) = slot.engine.stop(&instance, pid).await {
                             slot.logs.push(
                                 LogSource::Manager,
@@ -1199,8 +1203,10 @@ impl DatabaseManager {
                     if graceful.is_err() {
                         slot.logs.push(
                             LogSource::Manager,
-                            t("The database did not stop after 5 seconds. Forcing it to stop.")
-                                .into(),
+                            crate::tf!(
+                                "The database did not stop after {seconds} seconds. Forcing it to stop.",
+                                seconds = slot.engine.shutdown_timeout().as_secs()
+                            ),
                         );
                         orphan::kill(pid);
                     }

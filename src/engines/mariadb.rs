@@ -20,7 +20,7 @@ use crate::core::{
 use crate::i18n::t;
 
 use super::{
-    portable, process,
+    mysql, portable, process,
     sqlgrid::{self, Dialect},
 };
 
@@ -109,10 +109,9 @@ pub(super) const CATALOG: Catalog = Catalog {
     macos_arm64: &[],
     macos_x64: &[],
 };
-pub(super) const RELEASES: &[Release] = CATALOG.current();
 
-/// Download address and archive format of a version for this platform.
-fn package(version: &str) -> (String, ArchiveFormat) {
+/// Download address and archive format of a MariaDB version for this platform.
+fn mariadb_package(version: &str) -> (String, ArchiveFormat) {
     #[cfg(windows)]
     {
         (
@@ -133,15 +132,18 @@ fn package(version: &str) -> (String, ArchiveFormat) {
     }
 }
 #[cfg(windows)]
-const INIT: &str = "bin/mariadb-install-db.exe";
+const MARIADB_INIT: &str = "bin/mariadb-install-db.exe";
 #[cfg(not(windows))]
-const INIT: &str = "scripts/mariadb-install-db";
+const MARIADB_INIT: &str = "scripts/mariadb-install-db";
 #[cfg(windows)]
-const SERVER: &str = "bin/mysqld.exe";
+const MARIADB_SERVER: &str = "bin/mysqld.exe";
 #[cfg(not(windows))]
-const SERVER: &str = "bin/mariadbd";
-const CONTROL: &str = exe!("bin/mariadb-admin");
-const CLIENT: &str = exe!("bin/mariadb");
+const MARIADB_SERVER: &str = "bin/mariadbd";
+const MARIADB_CONTROL: &str = exe!("bin/mariadb-admin");
+const MARIADB_CLIENT: &str = exe!("bin/mariadb");
+pub(super) const MYSQL_SERVER: &str = exe!("bin/mysqld");
+const MYSQL_CONTROL: &str = exe!("bin/mysqladmin");
+const MYSQL_CLIENT: &str = exe!("bin/mysql");
 const CONFIG_FILE: &str = "my.ini";
 const SLOW_LOG: &str = "slow.log";
 const SYSTEM_DATABASES: &[&str] = &["mysql", "information_schema", "performance_schema", "sys"];
@@ -233,7 +235,7 @@ fn is_system_database(name: &str) -> bool {
 fn sql_literal(value: &str) -> String {
     format!("'{}'", value.replace('\\', "\\\\").replace('\'', "''"))
 }
-const DEFAULT_CONFIG: &str = "\
+const MARIADB_CONFIG: &str = "\
 # MariaDB configuration managed by DB Run.
 # Host, port and folders are passed on the command line by DB Run and override this file.
 # Restart MariaDB to apply changes.
@@ -245,29 +247,167 @@ max_connections = 151
 #collation-server = utf8mb4_unicode_ci
 #sql_mode = STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
 ";
-const INITIALIZED: &str = "store/mysql/global_priv.frm";
+const MYSQL_CONFIG: &str = "\
+# MySQL configuration managed by DB Run.
+# Host, port and folders are passed on the command line by DB Run and override this file.
+# Restart MySQL to apply changes.
 
-pub struct MariaDb;
+[mysqld]
+max_connections = 151
+#innodb_buffer_pool_size = 256M
+#character-set-server = utf8mb4
+#collation-server = utf8mb4_unicode_ci
+#sql_mode = ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+";
+
+/// MariaDB and MySQL share the wire protocol, the command-line client and the data browser; this
+/// is the only place where the two differ.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Flavor {
+    MariaDb,
+    MySql,
+}
+
+impl Flavor {
+    fn name(self) -> &'static str {
+        match self {
+            Self::MariaDb => "MariaDB",
+            Self::MySql => "MySQL",
+        }
+    }
+
+    fn catalog(self) -> &'static Catalog {
+        match self {
+            Self::MariaDb => &CATALOG,
+            Self::MySql => &mysql::CATALOG,
+        }
+    }
+
+    fn server(self) -> &'static str {
+        match self {
+            Self::MariaDb => MARIADB_SERVER,
+            Self::MySql => MYSQL_SERVER,
+        }
+    }
+
+    fn control(self) -> &'static str {
+        match self {
+            Self::MariaDb => MARIADB_CONTROL,
+            Self::MySql => MYSQL_CONTROL,
+        }
+    }
+
+    fn client(self) -> &'static str {
+        match self {
+            Self::MariaDb => MARIADB_CLIENT,
+            Self::MySql => MYSQL_CLIENT,
+        }
+    }
+
+    /// Name of the command-line client, for the "open a terminal" command.
+    fn client_name(self) -> &'static str {
+        match self {
+            Self::MariaDb => "mariadb",
+            Self::MySql => "mysql",
+        }
+    }
+
+    fn default_config(self) -> &'static str {
+        match self {
+            Self::MariaDb => MARIADB_CONFIG,
+            Self::MySql => MYSQL_CONFIG,
+        }
+    }
+
+    /// File that exists only once the data folder has been initialized.
+    fn initialized(self) -> &'static str {
+        match self {
+            Self::MariaDb => "store/mysql/global_priv.frm",
+            Self::MySql => "store/mysql.ibd",
+        }
+    }
+
+    fn jdbc(self) -> &'static str {
+        match self {
+            Self::MariaDb => "mariadb",
+            Self::MySql => "mysql",
+        }
+    }
+
+    /// Files the package must contain.
+    fn required(self) -> &'static [&'static str] {
+        match self {
+            Self::MariaDb => &[MARIADB_INIT, MARIADB_SERVER, MARIADB_CONTROL],
+            Self::MySql => &[MYSQL_SERVER, MYSQL_CONTROL, MYSQL_CLIENT],
+        }
+    }
+
+    fn package(self, version: &str) -> (String, ArchiveFormat) {
+        match self {
+            Self::MariaDb => mariadb_package(version),
+            Self::MySql => mysql::package(version),
+        }
+    }
+
+    /// Session settings applied by the data client: a time limit for statements and, for
+    /// commands built from user input, a read-only transaction.
+    fn session_init(self, timeout: Duration, read_only: bool) -> String {
+        let seconds = timeout.saturating_sub(SERVER_MARGIN).as_secs();
+        let mut init = match self {
+            Self::MariaDb => format!("SET SESSION max_statement_time={seconds}"),
+            // MySQL only limits SELECT statements, in milliseconds.
+            Self::MySql => format!("SET SESSION max_execution_time={}", seconds * 1000),
+        };
+        if read_only {
+            init.push_str(match self {
+                Self::MariaDb => ", tx_read_only=1",
+                Self::MySql => ", transaction_read_only=1",
+            });
+        }
+        init
+    }
+}
 
 #[derive(Debug)]
-pub struct MariaDbDataInUse;
+pub struct DataInUse(&'static str);
 
-impl std::fmt::Display for MariaDbDataInUse {
+impl std::fmt::Display for DataInUse {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(t(
-            "The MariaDB data file (ibdata1) is in use by another process. Stop the other MariaDB instance that uses this data folder, then try again.",
+        formatter.write_str(&crate::tf!(
+            "The {engine} data file (ibdata1) is in use by another process. Stop the other {engine} instance that uses this data folder, then try again.",
+            engine = self.0
         ))
     }
 }
 
-impl std::error::Error for MariaDbDataInUse {}
+impl std::error::Error for DataInUse {}
 
-impl MariaDb {
+pub struct MySqlFamily {
+    flavor: Flavor,
+}
+
+impl MySqlFamily {
+    pub fn mariadb() -> Self {
+        Self {
+            flavor: Flavor::MariaDb,
+        }
+    }
+
+    pub fn mysql() -> Self {
+        Self {
+            flavor: Flavor::MySql,
+        }
+    }
+
+    fn command_label(&self) -> String {
+        crate::tf!("{engine} command", engine = self.flavor.name())
+    }
+
     /// Jalankan SQL lewat klien mariadb sebagai root. Hasil: baris dipisah tab.
     async fn sql(&self, config: &InstanceConfig, sql: &str) -> EngineResult<Vec<Vec<String>>> {
         let password = portable::read_password(&config.data_dir)?;
         let output = process::output(
-            engine_command(config.binary_dir.join(CLIENT))
+            engine_command(config.binary_dir.join(self.flavor.client()))
                 .env("MYSQL_PWD", &password)
                 .args([
                     "--no-defaults",
@@ -277,7 +417,7 @@ impl MariaDb {
                 ])
                 .args(["--host=127.0.0.1", "--user=root", "--connect-timeout=5"])
                 .arg(format!("--port={}", config.port)),
-            t("MariaDB command"),
+            &self.command_label(),
             Some(&password),
             Some(sql),
         )
@@ -302,14 +442,8 @@ impl MariaDb {
     ) -> EngineResult<Run> {
         let password = portable::read_password(&config.data_dir)?;
         // Server menghentikan kueri sedikit lebih awal; klien baru dihentikan bila server pun tak menjawab.
-        let mut init = format!(
-            "SET SESSION max_statement_time={}",
-            timeout.saturating_sub(SERVER_MARGIN).as_secs()
-        );
-        if read_only {
-            init.push_str(", tx_read_only=1");
-        }
-        let mut command = engine_command(config.binary_dir.join(CLIENT));
+        let init = self.flavor.session_init(timeout, read_only);
+        let mut command = engine_command(config.binary_dir.join(self.flavor.client()));
         command
             .env("MYSQL_PWD", &password)
             .args([
@@ -327,7 +461,7 @@ impl MariaDb {
         }
         let captured = process::capture(
             &mut command,
-            t("MariaDB command"),
+            &self.command_label(),
             Some(&password),
             Some(sql),
             MAX_OUTPUT_BYTES,
@@ -337,8 +471,17 @@ impl MariaDb {
         if !captured.success && !captured.truncated {
             return Err(sqlgrid::clean_mariadb_error(&captured.stderr).into());
         }
+        let text = String::from_utf8_lossy(&captured.stdout);
+        // On Windows `mysql.exe` writes its output in text mode, so every line feed in a value
+        // arrives as CR LF. Text mode turns each LF into CR LF and nothing else, so undoing it
+        // restores the value exactly (a CR LF that was really in the data arrives as CR CR LF).
+        let text = if cfg!(windows) && self.flavor == Flavor::MySql {
+            text.replace("\r\n", "\n").into()
+        } else {
+            text
+        };
         Ok(Run {
-            grids: sqlgrid::parse_mariadb_xml(&String::from_utf8_lossy(&captured.stdout)),
+            grids: sqlgrid::parse_mariadb_xml(&text),
             truncated: captured.truncated,
         })
     }
@@ -387,17 +530,25 @@ WHERE c.table_schema = @S@ AND c.table_name = @T@ \
 ORDER BY c.ordinal_position;";
 
 #[async_trait]
-impl DbEngine for MariaDb {
+impl DbEngine for MySqlFamily {
     fn id(&self) -> EngineId {
-        EngineId::MariaDb
+        match self.flavor {
+            Flavor::MariaDb => EngineId::MariaDb,
+            Flavor::MySql => EngineId::MySql,
+        }
     }
 
     fn default_port(&self) -> NonZeroU16 {
-        NonZeroU16::new(3306).unwrap()
+        // MySQL gets its own port so that it can run next to MariaDB.
+        NonZeroU16::new(match self.flavor {
+            Flavor::MariaDb => 3306,
+            Flavor::MySql => 3307,
+        })
+        .unwrap()
     }
 
     fn releases(&self) -> &'static [Release] {
-        RELEASES
+        self.flavor.catalog().current()
     }
 
     /// Setiap seri rilis (`11.8`, `12.3`) memperbarui tabel sistem dan tidak dapat di-downgrade.
@@ -412,13 +563,13 @@ impl DbEngine for MariaDb {
         progress: &(dyn Fn(InstallProgress) + Send + Sync),
     ) -> EngineResult<()> {
         portable::require_supported()?;
-        let (url, format) = package(release.version);
+        let (url, format) = self.flavor.package(release.version);
         portable::install(
             &config.binary_dir,
             &url,
             format,
             Some(release.sha256),
-            &[INIT, SERVER, CONTROL],
+            self.flavor.required(),
             progress,
         )
         .await
@@ -426,32 +577,40 @@ impl DbEngine for MariaDb {
 
     async fn init(&self, config: &InstanceConfig) -> EngineResult<()> {
         portable::require_supported()?;
-        let Some(instance) = portable::NewInstance::prepare(&config.data_dir, INITIALIZED)? else {
+        let initialized = self.flavor.initialized();
+        let Some(instance) = portable::NewInstance::prepare(&config.data_dir, initialized)? else {
             return Ok(());
         };
-        #[cfg(windows)]
-        process::checked_output(
-            engine_command(config.binary_dir.join(INIT))
-                .arg(path_option("--datadir=", &instance.data_path()))
-                .arg(format!("--password={}", instance.password)),
-            t("MariaDB initialization"),
-            Some(&instance.password),
-        )
-        .await?;
-        #[cfg(not(windows))]
-        unix::initialize(config, &instance.data_path(), &instance.password).await?;
-        instance.commit(&config.data_dir, INITIALIZED)
+        match self.flavor {
+            Flavor::MariaDb => {
+                #[cfg(windows)]
+                process::checked_output(
+                    engine_command(config.binary_dir.join(MARIADB_INIT))
+                        .arg(path_option("--datadir=", &instance.data_path()))
+                        .arg(format!("--password={}", instance.password)),
+                    t("MariaDB initialization"),
+                    Some(&instance.password),
+                )
+                .await?;
+                #[cfg(not(windows))]
+                unix::initialize(config, &instance.data_path(), &instance.password).await?;
+            }
+            Flavor::MySql => {
+                mysql::initialize(config, &instance.data_path(), &instance.password).await?;
+            }
+        }
+        instance.commit(&config.data_dir, initialized)
     }
 
     async fn start(&self, config: &InstanceConfig) -> EngineResult<Child> {
         portable::require_supported()?;
         let data_dir = config.data_dir.join("store");
-        check_data_access(config)?;
+        check_data_access(self.flavor, config)?;
 
         let settings = config.data_dir.join(CONFIG_FILE);
-        portable::write_if_missing(&settings, DEFAULT_CONFIG).await?;
+        portable::write_if_missing(&settings, self.flavor.default_config()).await?;
 
-        let mut command = engine_command(config.binary_dir.join(SERVER));
+        let mut command = engine_command(config.binary_dir.join(self.flavor.server()));
         // --defaults-file harus menjadi argumen pertama.
         command
             .arg(path_option("--defaults-file=", &settings))
@@ -463,11 +622,16 @@ impl DbEngine for MariaDb {
                 "--slow-query-log-file=",
                 &config.data_dir.join(SLOW_LOG),
             ));
-        // The default socket (/tmp/mysql.sock) would collide with another MariaDB on this computer.
+        if self.flavor == Flavor::MySql {
+            // The X protocol would listen on port 33060, which a second MySQL would also want,
+            // and the binary log only grows the data folder of a local development server.
+            command.args(["--mysqlx=OFF", "--skip-log-bin"]);
+        }
+        // The default socket (/tmp/mysql.sock) would collide with another server on this computer.
         #[cfg(unix)]
         command.arg(path_option(
             "--socket=",
-            &unix::socket_path(config.port.get()),
+            &unix::socket_path(self.flavor, config.port.get()),
         ));
         // Log query lambat menyala secara bawaan, kecuali pengguna sudah mengaturnya di my.ini.
         let text = tokio::fs::read_to_string(&settings)
@@ -491,7 +655,7 @@ impl DbEngine for MariaDb {
     }
 
     async fn default_config(&self, _config: &InstanceConfig) -> EngineResult<String> {
-        Ok(DEFAULT_CONFIG.to_owned())
+        Ok(self.flavor.default_config().to_owned())
     }
 
     fn config_hint(&self) -> Option<&'static str> {
@@ -593,7 +757,8 @@ impl DbEngine for MariaDb {
     fn client_command(&self, config: &InstanceConfig) -> Option<String> {
         let password = portable::read_password(&config.data_dir).ok()?;
         Some(format!(
-            "mariadb --protocol=tcp -h 127.0.0.1 -P {} -u root -p{password}",
+            "{} --protocol=tcp -h 127.0.0.1 -P {} -u root -p{password}",
+            self.flavor.client_name(),
             config.port
         ))
     }
@@ -614,13 +779,13 @@ impl DbEngine for MariaDb {
     }
 
     async fn stop(&self, config: &InstanceConfig, _pid: u32) -> EngineResult<()> {
-        shutdown_on_port(config, config.port).await
+        shutdown_on_port(self.flavor, config, config.port).await
     }
 
     fn connection_info(&self, config: &InstanceConfig) -> EngineResult<ConnectionInfo> {
         let password = portable::read_password(&config.data_dir)?;
         let info = portable::connection(config, "mysql", Some(("root", password)), "/");
-        Ok(portable::with_jdbc(info, "mariadb", "/"))
+        Ok(portable::with_jdbc(info, self.flavor.jdbc(), "/"))
     }
 
     fn browse_features(&self) -> Option<BrowseFeatures> {
@@ -795,7 +960,7 @@ impl DbEngine for MariaDb {
     }
 }
 
-impl MariaDb {
+impl MySqlFamily {
     async fn console(
         &self,
         config: &InstanceConfig,
@@ -845,10 +1010,14 @@ impl MariaDb {
     }
 }
 
-async fn shutdown_on_port(config: &InstanceConfig, port: NonZeroU16) -> EngineResult<()> {
+async fn shutdown_on_port(
+    flavor: Flavor,
+    config: &InstanceConfig,
+    port: NonZeroU16,
+) -> EngineResult<()> {
     let password = portable::read_password(&config.data_dir)?;
     process::checked_output(
-        engine_command(config.binary_dir.join(CONTROL))
+        engine_command(config.binary_dir.join(flavor.control()))
             .args([
                 "--no-defaults",
                 "--protocol=tcp",
@@ -858,22 +1027,22 @@ async fn shutdown_on_port(config: &InstanceConfig, port: NonZeroU16) -> EngineRe
             .env("MYSQL_PWD", &password)
             .arg(format!("--port={port}"))
             .arg("shutdown"),
-        t("Stopping MariaDB"),
+        &crate::tf!("Stopping {engine}", engine = flavor.name()),
         Some(&password),
     )
     .await
 }
 
-pub(crate) fn check_data_access(config: &InstanceConfig) -> EngineResult<()> {
+fn check_data_access(flavor: Flavor, config: &InstanceConfig) -> EngineResult<()> {
     #[cfg(windows)]
-    check_innodb_access(&config.data_dir.join("store"))?;
+    check_innodb_access(flavor, &config.data_dir.join("store"))?;
     #[cfg(not(windows))]
-    let _ = config;
+    let _ = (flavor, config);
     Ok(())
 }
 
 #[cfg(windows)]
-fn check_innodb_access(data_dir: &Path) -> EngineResult<()> {
+fn check_innodb_access(flavor: Flavor, data_dir: &Path) -> EngineResult<()> {
     use std::{fs::OpenOptions, io::ErrorKind, os::windows::fs::OpenOptionsExt};
     use windows_sys::Win32::Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
 
@@ -887,9 +1056,12 @@ fn check_innodb_access(data_dir: &Path) -> EngineResult<()> {
         Ok(_) => Ok(()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
         Err(error) => match error.raw_os_error().map(|code| code as u32) {
-            Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION) => Err(MariaDbDataInUse.into()),
+            Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION) => {
+                Err(DataInUse(flavor.name()).into())
+            }
             _ => Err(crate::tf!(
-                "MariaDB cannot open {path} for writing ({error}).",
+                "{engine} cannot open {path} for writing ({error}).",
+                engine = flavor.name(),
                 path = path.display(),
                 error = error
             )
@@ -898,7 +1070,7 @@ fn check_innodb_access(data_dir: &Path) -> EngineResult<()> {
     }
 }
 
-fn path_option(prefix: &str, path: &Path) -> OsString {
+pub(super) fn path_option(prefix: &str, path: &Path) -> OsString {
     let mut option = OsString::from(prefix);
     option.push(path);
     option
@@ -917,8 +1089,9 @@ mod unix {
 
     use super::*;
 
-    pub fn socket_path(port: u16) -> PathBuf {
-        std::env::temp_dir().join(format!("dbrun-mariadb-{port}.sock"))
+    pub fn socket_path(flavor: Flavor, port: u16) -> PathBuf {
+        let name = flavor.name().to_lowercase();
+        std::env::temp_dir().join(format!("dbrun-{name}-{port}.sock"))
     }
 
     pub async fn initialize(
@@ -927,7 +1100,7 @@ mod unix {
         password: &str,
     ) -> EngineResult<()> {
         process::checked_output(
-            engine_command(config.binary_dir.join(INIT))
+            engine_command(config.binary_dir.join(MARIADB_INIT))
                 .arg("--no-defaults")
                 .arg(path_option("--basedir=", &config.binary_dir))
                 .arg(path_option("--datadir=", data_dir))
@@ -948,7 +1121,7 @@ mod unix {
             std::env::temp_dir().join(format!("dbrun-mariadb-init-{}.sock", std::process::id()));
         let socket_option = path_option("--socket=", &socket);
 
-        let mut server = engine_command(config.binary_dir.join(SERVER));
+        let mut server = engine_command(config.binary_dir.join(MARIADB_SERVER));
         server
             .arg("--no-defaults")
             .arg(path_option("--basedir=", &config.binary_dir))
@@ -972,7 +1145,7 @@ mod unix {
                     )
                     .into());
                 }
-                let ping = engine_command(config.binary_dir.join(CONTROL))
+                let ping = engine_command(config.binary_dir.join(MARIADB_CONTROL))
                     .args(["--no-defaults", "--user=root"])
                     .arg(&socket_option)
                     .arg("ping")
@@ -999,7 +1172,7 @@ mod unix {
                  GRANT ALL PRIVILEGES ON *.* TO 'root'@'::1' WITH GRANT OPTION;\n"
             );
             process::checked_stdin(
-                engine_command(config.binary_dir.join(CLIENT))
+                engine_command(config.binary_dir.join(MARIADB_CLIENT))
                     .args(["--no-defaults", "--user=root"])
                     .arg(&socket_option),
                 t("MariaDB initialization"),
@@ -1011,7 +1184,7 @@ mod unix {
         .await;
 
         // Stop the temporary server whether or not the password was set.
-        let _ = engine_command(config.binary_dir.join(CONTROL))
+        let _ = engine_command(config.binary_dir.join(MARIADB_CONTROL))
             .args(["--no-defaults", "--user=root"])
             .arg(&socket_option)
             .arg("shutdown")

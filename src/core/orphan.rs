@@ -20,7 +20,26 @@ fn server_names(id: EngineId) -> &'static [&'static str] {
         EngineId::Postgres => &["postgres"],
         EngineId::MariaDb => &["mysqld", "mariadbd"],
         EngineId::MongoDb => &["mongod"],
+        EngineId::MySql => &["mysqld"],
+        EngineId::ClickHouse => &["clickhouse"],
+        EngineId::Dolt => &["dolt"],
+        EngineId::Dragonfly => &["dragonfly-x86_64", "dragonfly-aarch64"],
+        // Server Java memakai JRE bawaannya; hanya yang berada di folder binary engine ini yang dihitung.
+        EngineId::H2 | EngineId::Hsqldb | EngineId::Neo4j => &["java"],
+        EngineId::InfluxDb => &["influxd"],
+        EngineId::Meilisearch => &["meilisearch"],
+        EngineId::Nats => &["nats-server"],
+        EngineId::Rqlite => &["rqlited"],
+        EngineId::SurrealDb => &["surreal"],
+        EngineId::Typesense => &["typesense-server"],
+        EngineId::VictoriaMetrics => &[
+            "victoria-metrics-prod",
+            "victoria-metrics-windows-amd64-prod",
+        ],
+        EngineId::Weaviate => &["weaviate"],
         EngineId::Redis => &["redis-server"],
+        // JDK bawaan paketnya; hanya yang berada di folder binary engine ini yang dihitung.
+        EngineId::Elasticsearch => &["java"],
     }
 }
 

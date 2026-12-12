@@ -1,13 +1,14 @@
-//! Tab Kelola: database, kata sandi, dan ekstensi.
+//! Sub-tab Kelola di tab Data: database, kata sandi, dan ekstensi, ditata padat.
 
 use dbrun::{core::config::EngineId, engines::password_problem, i18n::t, tf};
 use gpui_kit::{
-    Context, Div, ParentElement as _, SharedString, Styled as _, Window,
+    Context, Div, InteractiveElement as _, ParentElement as _, SharedString, Styled as _, Window,
     assets::IconName as Glyph,
     component::{
         Disableable as _, IconName, Sizable as _, WindowExt as _,
         button::{Button, ButtonVariant, ButtonVariants as _},
         input::Input,
+        scroll::ScrollableElement as _,
         switch::Switch,
         tag::Tag,
     },
@@ -16,7 +17,7 @@ use gpui_kit::{
     px, rgb,
 };
 
-use super::{Palette, column, format_size, heading, monospace, muted, panel, row};
+use super::{Palette, column, format_size, heading, monospace, muted, row};
 use crate::ui::{
     Desktop, ExtensionsView,
     worker::{Command, Database},
@@ -47,8 +48,8 @@ fn generate_password() -> Option<String> {
 
 fn error_banner(p: Palette, text: impl Into<SharedString>) -> Div {
     div()
-        .px_4()
-        .py_3()
+        .px_3()
+        .py_2()
         .border_t_1()
         .border_color(rgb(p.border))
         .bg(rgb(p.err_bg))
@@ -58,13 +59,21 @@ fn error_banner(p: Palette, text: impl Into<SharedString>) -> Div {
 
 fn notice(p: Palette, text: impl Into<SharedString>) -> Div {
     muted(p, text)
-        .px_4()
-        .py_3()
+        .text_size(px(12.))
+        .px_3()
+        .py_2()
         .border_t_1()
         .border_color(rgb(p.border))
 }
 
+/// Satu bagian Kelola di panel kiri: rata, dipisah garis dari bagian di atasnya.
+fn block(p: Palette) -> Div {
+    column().border_t_1().border_color(rgb(p.border))
+}
+
 impl Desktop {
+    /// Isi mode Kelola di panel kiri tab Data: database, kata sandi, lalu ekstensi. Bergulir
+    /// sendiri supaya tinggi panel tetap.
     pub(super) fn manage_panel(&self, p: Palette, database: &Database, cx: &Context<Self>) -> Div {
         let admin = database
             .capabilities
@@ -72,8 +81,7 @@ impl Desktop {
             .unwrap_or_default();
         let running = self.processes.contains_key(&database.id);
 
-        column()
-            .gap_4()
+        let content = column()
             .when(admin.databases, |page| {
                 page.child(self.databases_section(p, database.id, running, cx))
             })
@@ -82,16 +90,20 @@ impl Desktop {
             })
             .when(admin.extensions, |page| {
                 page.child(self.extensions_section(p, database.id, running, cx))
-            })
+            });
+        div().relative().flex_1().min_h(px(0.)).child(
+            div()
+                .id("manage-scroll")
+                .absolute()
+                .size_full()
+                .overflow_y_scrollbar()
+                .child(content),
+        )
     }
 
-    fn section_header(&self, p: Palette, title: &'static str, description: String) -> Div {
-        column()
-            .flex_1()
-            .min_w(px(0.))
-            .gap_1()
-            .child(heading(p, title, 14.))
-            .child(muted(p, description))
+    /// Judul bagian dengan tombol/keterangan di kanan, satu baris.
+    fn section_title(&self, p: Palette, title: &'static str) -> Div {
+        row().flex_1().min_w(px(0.)).child(heading(p, title, 13.))
     }
 
     fn databases_section(
@@ -104,28 +116,24 @@ impl Desktop {
         let name = id.display_name();
         let header = row()
             .justify_between()
-            .items_center()
-            .gap_4()
-            .p_4()
-            .child(self.section_header(
-                p,
-                t("Databases"),
-                t("Create or delete the databases on this server.").to_owned(),
-            ))
+            .gap_3()
+            .px_3()
+            .py_1p5()
+            .child(self.section_title(p, t("Databases")))
             .when(running, |header| {
                 header.child(
                     Button::new("refresh-databases")
-                        .outline()
+                        .ghost()
                         .small()
                         .icon(Glyph::RefreshCw)
-                        .label(t("Refresh"))
+                        .tooltip(t("Refresh"))
                         .on_click(cx.listener(move |view, _, _, _| {
                             let _ = view.commands.send(Command::ListDatabases(id));
                         })),
                 )
             });
 
-        let mut section = panel(p).overflow_hidden().child(header);
+        let mut section = block(p).child(header);
         if !running {
             return section.child(notice(
                 p,
@@ -140,9 +148,9 @@ impl Desktop {
                 let database = entry.name.clone();
                 let blocked = self.busy || entry.system;
                 row()
-                    .gap_3()
-                    .px_4()
-                    .py_2p5()
+                    .gap_2()
+                    .px_3()
+                    .py_1()
                     .border_t_1()
                     .border_color(rgb(p.border))
                     .child(
@@ -155,14 +163,18 @@ impl Desktop {
                         line.child(Tag::new().small().child(t("System")))
                     })
                     .when_some(entry.size_bytes, |line, bytes| {
-                        line.child(muted(p, format_size(bytes)).flex_none())
+                        line.child(
+                            muted(p, format_size(bytes))
+                                .text_size(px(12.))
+                                .flex_none(),
+                        )
                     })
                     .child(
                         Button::new(SharedString::from(format!("drop-database-{database}")))
-                            .outline()
+                            .ghost()
                             .small()
                             .icon(IconName::Delete)
-                            .label(t("Delete database"))
+                            .tooltip(t("Delete database"))
                             .disabled(blocked)
                             .on_click(cx.listener(move |_, _, window, cx| {
                                 let view = cx.weak_entity();
@@ -195,8 +207,8 @@ impl Desktop {
         section.child(
             row()
                 .gap_2()
-                .px_4()
-                .py_3()
+                .px_3()
+                .py_2()
                 .border_t_1()
                 .border_color(rgb(p.border))
                 .child(
@@ -210,7 +222,7 @@ impl Desktop {
                         .primary()
                         .small()
                         .icon(IconName::Plus)
-                        .label(t("Create database"))
+                        .tooltip(t("Create database"))
                         .disabled(self.busy)
                         .on_click(cx.listener(move |view, _, _, cx| {
                             let text = view.new_database.read(cx).value().trim().to_owned();
@@ -255,13 +267,14 @@ impl Desktop {
         };
         let blocked = self.busy || (needs_running && !running);
 
-        panel(p)
-            .overflow_hidden()
+        block(p)
             .child(
-                row()
-                    .gap_4()
-                    .p_4()
-                    .child(self.section_header(p, t("Password"), description)),
+                column()
+                    .gap_0p5()
+                    .px_3()
+                    .py_1p5()
+                    .child(heading(p, t("Password"), 13.))
+                    .child(muted(p, description).text_size(px(12.))),
             )
             .when(needs_running && !running, |panel| {
                 panel.child(notice(
@@ -277,50 +290,50 @@ impl Desktop {
             })
             .child(
                 column()
-                    .gap_2()
-                    .px_4()
-                    .py_3()
+                    .gap_1p5()
+                    .px_3()
+                    .py_2()
                     .border_t_1()
                     .border_color(rgb(p.border))
                     .child(
+                        div().child(Input::new(&self.new_password).small().disabled(blocked)),
+                    )
+                    .child(
                         row()
                             .gap_2()
-                            .child(
-                                div().flex_1().min_w(px(0.)).child(
-                                    Input::new(&self.new_password)
-                                        .small()
-                                        .disabled(blocked),
-                                ),
-                            )
                             .child(
                                 Button::new("generate-password")
                                     .outline()
                                     .small()
                                     .icon(Glyph::KeyRound)
-                                    .label(t("Generate password"))
+                                    .tooltip(t("Generate password"))
                                     .disabled(blocked)
                                     .on_click(cx.listener(move |view, _, window, cx| {
                                         view.fill_generated_password(window, cx)
                                     })),
                             )
                             .child(
-                                Button::new("change-password")
-                                    .primary()
-                                    .small()
-                                    .label(t("Change password"))
-                                    .disabled(blocked)
-                                    .on_click(cx.listener(move |view, _, _, cx| {
-                                        let text = view.new_password.read(cx).value().to_string();
-                                        if let Some(problem) = password_problem(&text) {
-                                            view.feedback = Some(Err(problem.into()));
-                                            cx.notify();
-                                        } else {
-                                            view.submit(Command::SetPassword(id, text), cx);
-                                        }
-                                    })),
+                                div().flex_1().min_w(px(0.)).child(
+                                    Button::new("change-password")
+                                        .primary()
+                                        .small()
+                                        .w_full()
+                                        .label(t("Change password"))
+                                        .disabled(blocked)
+                                        .on_click(cx.listener(move |view, _, _, cx| {
+                                            let text =
+                                                view.new_password.read(cx).value().to_string();
+                                            if let Some(problem) = password_problem(&text) {
+                                                view.feedback = Some(Err(problem.into()));
+                                                cx.notify();
+                                            } else {
+                                                view.submit(Command::SetPassword(id, text), cx);
+                                            }
+                                        })),
+                                ),
                             ),
                     )
-                    .child(muted(p, t("Use 6–64 letters, digits or . _ ~ -."))),
+                    .child(muted(p, t("Use 6–64 letters, digits or . _ ~ -.")).text_size(px(12.))),
             )
     }
 
@@ -344,12 +357,11 @@ impl Desktop {
         running: bool,
         cx: &Context<Self>,
     ) -> Div {
-        let header = row().gap_4().p_4().child(self.section_header(
-            p,
-            t("Extensions"),
-            t("Turn PostgreSQL extensions on or off for one database.").to_owned(),
-        ));
-        let section = panel(p).overflow_hidden().child(header);
+        let header = row()
+            .px_3()
+            .py_1p5()
+            .child(self.section_title(p, t("Extensions")));
+        let section = block(p).child(header);
         if !running {
             return section.child(notice(
                 p,
@@ -379,8 +391,8 @@ impl Desktop {
         let picker = row()
             .flex_wrap()
             .gap_2()
-            .px_4()
-            .pb_3()
+            .px_3()
+            .pb_2()
             .children(names.into_iter().map(|name| {
                 let current = name == selected;
                 Button::new(SharedString::from(format!("extension-db-{name}")))
@@ -399,8 +411,8 @@ impl Desktop {
 
         let section = section.child(picker).child(
             div()
-                .px_4()
-                .py_3()
+                .px_3()
+                .py_2()
                 .border_t_1()
                 .border_color(rgb(p.border))
                 .child(Input::new(&self.extension_search).small()),
@@ -436,34 +448,20 @@ impl Desktop {
                     let target = database.clone();
                     let name = extension.name.clone();
                     row()
-                        .gap_3()
-                        .px_4()
-                        .py_2p5()
+                        .gap_2()
+                        .px_3()
+                        .py_1()
                         .border_t_1()
                         .border_color(rgb(p.border))
-                        .child(
-                            column()
-                                .flex_1()
-                                .min_w(px(0.))
-                                .gap_0p5()
-                                .child(
-                                    row()
-                                        .gap_2()
-                                        .child(monospace(p, &extension.name, cx).flex_none())
-                                        .when(!extension.version.is_empty(), |line| {
-                                            line.child(
-                                                muted(p, extension.version.clone()).flex_none(),
-                                            )
-                                        }),
-                                )
-                                .when(!extension.comment.is_empty(), |cell| {
-                                    cell.child(
-                                        muted(p, extension.comment.clone())
-                                            .text_size(px(12.))
-                                            .truncate(),
-                                    )
-                                }),
-                        )
+                        .child(monospace(p, &extension.name, cx).flex_none())
+                        .when(!extension.version.is_empty(), |line| {
+                            line.child(
+                                muted(p, extension.version.clone())
+                                    .text_size(px(12.))
+                                    .flex_none(),
+                            )
+                        })
+                        .child(div().flex_1())
                         .child(
                             Switch::new(SharedString::from(format!("extension-{name}")))
                                 .checked(extension.installed)

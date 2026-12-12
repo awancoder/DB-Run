@@ -108,10 +108,12 @@ async fn redis_data_checks(manager: &DatabaseManager) -> Result<(), Error> {
         .expect("redis has a data client");
     assert!(features.console && features.containers && !features.where_filter && !features.sorting);
 
-    // Awalnya hanya db0, kosong.
+    // Semua index (default Redis: 16) ditampilkan supaya db kosong tetap bisa dipilih; awalnya
+    // semuanya kosong.
     let containers = manager.browse_containers(id).await?;
-    assert_eq!(containers.len(), 1);
+    assert_eq!(containers.len(), 16);
     assert_eq!(containers[0].name, "0");
+    assert_eq!(containers[15].name, "15");
 
     // Satu key per tipe.
     let setup = "\
@@ -134,14 +136,16 @@ EXPIRE s1 1000";
     }
     console(manager, "2", "SET other 1").await?;
 
-    // Container: db0 selalu ada, db2 muncul karena berisi key.
-    let names: Vec<String> = manager
-        .browse_containers(id)
-        .await?
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
-    assert_eq!(names, ["0", "2"]);
+    // Container: semua 16 index ditampilkan, termasuk db2 yang kini berisi key.
+    let containers = manager.browse_containers(id).await?;
+    let names: Vec<&str> = containers.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, (0..16).map(|i| i.to_string()).collect::<Vec<_>>());
+    assert!(
+        containers[2]
+            .detail
+            .as_deref()
+            .is_some_and(|d| d.starts_with('1'))
+    );
 
     // Objek: SCAN dibatasi ~500 key, terurut, lengkap dengan tipe dan ukuran.
     let all = manager.browse_objects(id, "0", "").await?;

@@ -26,8 +26,11 @@ fn port_of(id: EngineId) -> u16 {
         EngineId::Redis => 26379,
         EngineId::Postgres => 25432,
         EngineId::MariaDb => 23306,
+        EngineId::MySql => 23307,
         EngineId::MongoDb => 27017,
         EngineId::Qdrant => 26333,
+        EngineId::Elasticsearch => 29200,
+        other => unreachable!("{other:?} has no admin test"),
     }
 }
 
@@ -217,7 +220,16 @@ async fn postgres_admin_and_backup() -> Result<(), Error> {
 #[tokio::test]
 #[ignore = "downloads and runs real database servers"]
 async fn mariadb_admin_and_settings() -> Result<(), Error> {
-    let id = EngineId::MariaDb;
+    mysql_family_admin_and_settings(EngineId::MariaDb).await
+}
+
+#[tokio::test]
+#[ignore = "downloads and runs real database servers"]
+async fn mysql_admin_and_settings() -> Result<(), Error> {
+    mysql_family_admin_and_settings(EngineId::MySql).await
+}
+
+async fn mysql_family_admin_and_settings(id: EngineId) -> Result<(), Error> {
     let manager = manager().await?;
     prepare(&manager, id).await?;
     edit_setting(&manager, id, "max_connections", "88").await?;

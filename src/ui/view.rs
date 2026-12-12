@@ -10,14 +10,15 @@ use dbrun::{
 use std::collections::VecDeque;
 
 use gpui_kit::{
-    App, Context, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    App, Context, Div, ElementId, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Stateful, StatefulInteractiveElement as _, Styled as _, Window,
     assets::IconName as Glyph,
     component::{
         ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, WindowExt as _,
         button::{Button, ButtonVariant, ButtonVariants as _},
-        input::{Editor, Input},
+        input::{Editor, Input, InputState},
         progress::Progress,
+        scroll::ScrollableElement as _,
         switch::Switch,
         tab::{Tab, TabBar},
         tag::Tag,
@@ -301,7 +302,7 @@ impl Render for Desktop {
                         .id(scroll_id)
                         .flex_1()
                         .min_h(px(0.))
-                        .overflow_y_scroll()
+                        .overflow_y_scrollbar()
                         .child(
                             page.w_full()
                                 // Klien data butuh ruang lebar untuk grid.
@@ -334,6 +335,22 @@ impl Render for Desktop {
 }
 
 impl Desktop {
+    /// Database yang tersedia di komputer ini dan cocok dengan kotak pencarian. Yang tidak punya
+    /// paket untuk platform ini disembunyikan.
+    fn visible_databases(&self, search: &Entity<InputState>, cx: &App) -> Vec<&Database> {
+        let query = search.read(cx).value().trim().to_lowercase();
+        self.settings
+            .databases
+            .iter()
+            .filter(|database| database.available)
+            .filter(|database| {
+                query.is_empty()
+                    || database.id.display_name().to_lowercase().contains(&query)
+                    || database.id.as_str().contains(&query)
+            })
+            .collect()
+    }
+
     fn sidebar(&self, p: Palette, cx: &Context<Self>) -> Div {
         let running = self.processes.len();
         let is_dark = self.settings.theme == ThemePreference::Dark;
@@ -343,6 +360,7 @@ impl Desktop {
             (IconName::Moon, t("Dark mode"))
         };
         let mono = cx.theme().mono_font_family.clone();
+        let visible = self.visible_databases(&self.engine_search, cx);
 
         column()
             .w(px(240.))
@@ -389,84 +407,100 @@ impl Desktop {
             )
             .child(
                 div()
-                    .px_4()
-                    .pt_5()
-                    .pb_1p5()
-                    .child(section_label(p, "DATABASE")),
+                    .px_3()
+                    .pt_3()
+                    .child(Input::new(&self.engine_search).small().cleanable(true)),
             )
-            .child(
-                column()
-                    .gap_0p5()
-                    .px_2()
-                    .children(self.settings.databases.iter().map(|database| {
-                        let id = database.id;
-                        let config = database.config.as_ref();
-                        let active = self.page == Page::Database(id);
-                        let is_running = self.processes.contains_key(&id);
-                        let trailing = match config {
-                            Some(config) => row()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .font_family(mono.clone())
-                                        .text_size(px(11.))
-                                        .text_color(rgb(p.subtle))
-                                        .child(format!("v{}", config.active)),
-                                )
-                                .child(dot(if is_running {
-                                    p.status_ok_dot
-                                } else {
-                                    p.status_off_dot
-                                }))
-                                .into_any_element(),
-                            None => Icon::new(IconName::Plus)
-                                .small()
-                                .text_color(rgb(p.subtle))
-                                .into_any_element(),
-                        };
-                        nav_row(p, format!("nav-{}", id.as_str()), active)
-                            .child(
-                                engine_tile(id, 22.)
-                                    .when(config.is_none(), |tile| tile.opacity(0.55)),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w(px(0.))
-                                    .truncate()
-                                    .when(config.is_none() && !active, |name| {
-                                        name.text_color(rgb(p.subtle))
-                                    })
-                                    .child(id.display_name()),
-                            )
-                            .child(trailing)
-                            .on_click(cx.listener(move |view, _, window, cx| {
-                                view.navigate(Page::Database(id), window, cx)
-                            }))
-                    })),
-            )
+            // Daftar engine bertambah banyak; bagian tengah ini yang menggulir, sedangkan logo,
+            // Home, dan footer tetap terlihat.
             .child(
                 div()
-                    .px_4()
-                    .pt_5()
-                    .pb_1p5()
-                    .child(section_label(p, t("INTEGRATIONS"))),
+                    .id("sidebar-scroll")
+                    .flex_1()
+                    .min_h(px(0.))
+                    .overflow_y_scrollbar()
+                    .child(
+                        column()
+                            .child(
+                                div()
+                                    .px_4()
+                                    .pt_5()
+                                    .pb_1p5()
+                                    .child(section_label(p, "DATABASE")),
+                            )
+                            .child(column().gap_0p5().px_2().children(visible.iter().map(
+                                |database| {
+                                    let id = database.id;
+                                    let config = database.config.as_ref();
+                                    let active = self.page == Page::Database(id);
+                                    let is_running = self.processes.contains_key(&id);
+                                    let trailing = match config {
+                                        Some(config) => row()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .font_family(mono.clone())
+                                                    .text_size(px(11.))
+                                                    .text_color(rgb(p.subtle))
+                                                    .child(format!("v{}", config.active)),
+                                            )
+                                            .child(dot(if is_running {
+                                                p.status_ok_dot
+                                            } else {
+                                                p.status_off_dot
+                                            }))
+                                            .into_any_element(),
+                                        None => Icon::new(IconName::Plus)
+                                            .small()
+                                            .text_color(rgb(p.subtle))
+                                            .into_any_element(),
+                                    };
+                                    nav_row(p, format!("nav-{}", id.as_str()), active)
+                                        .child(
+                                            engine_tile(id, 22.)
+                                                .when(config.is_none(), |tile| tile.opacity(0.55)),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w(px(0.))
+                                                .truncate()
+                                                .when(config.is_none() && !active, |name| {
+                                                    name.text_color(rgb(p.subtle))
+                                                })
+                                                .child(id.display_name()),
+                                        )
+                                        .child(trailing)
+                                        .on_click(cx.listener(move |view, _, window, cx| {
+                                            view.navigate(Page::Database(id), window, cx)
+                                        }))
+                                },
+                            )))
+                            .child(
+                                div()
+                                    .px_4()
+                                    .pt_5()
+                                    .pb_1p5()
+                                    .child(section_label(p, t("INTEGRATIONS"))),
+                            )
+                            .child(
+                                column().px_2().child(
+                                    nav_row(p, "nav-mcp", self.page == Page::Mcp)
+                                        .child(Icon::new(Glyph::Plug).with_size(px(18.)))
+                                        .child(div().flex_1().child("MCP"))
+                                        .child(dot(match self.mcp_status {
+                                            McpStatus::Running(_) => p.status_ok_dot,
+                                            McpStatus::Stopped | McpStatus::Failed(_) => {
+                                                p.status_off_dot
+                                            }
+                                        }))
+                                        .on_click(cx.listener(|view, _, window, cx| {
+                                            view.navigate(Page::Mcp, window, cx)
+                                        })),
+                                ),
+                            ),
+                    ),
             )
-            .child(
-                column().px_2().child(
-                    nav_row(p, "nav-mcp", self.page == Page::Mcp)
-                        .child(Icon::new(Glyph::Plug).with_size(px(18.)))
-                        .child(div().flex_1().child("MCP"))
-                        .child(dot(match self.mcp_status {
-                            McpStatus::Running(_) => p.status_ok_dot,
-                            McpStatus::Stopped | McpStatus::Failed(_) => p.status_off_dot,
-                        }))
-                        .on_click(
-                            cx.listener(|view, _, window, cx| view.navigate(Page::Mcp, window, cx)),
-                        ),
-                ),
-            )
-            .child(div().flex_1())
             .child(
                 column()
                     .gap_1()
@@ -587,18 +621,30 @@ impl Desktop {
                     ),
             )
             .child(
-                column()
-                    .gap_3()
-                    .children(self.settings.databases.chunks(columns).map(|group| {
-                        card_row(
-                            group
-                                .iter()
-                                .map(|database| self.engine_card(p, database, cx)),
-                            group.len(),
-                            columns,
-                        )
-                    })),
+                div()
+                    .w_full()
+                    .max_w(px(360.))
+                    .child(Input::new(&self.home_search).cleanable(true)),
             )
+            .child({
+                let visible = self.visible_databases(&self.home_search, cx);
+                if visible.is_empty() {
+                    muted(p, t("No databases match your search.")).into_any_element()
+                } else {
+                    column()
+                        .gap_3()
+                        .children(visible.chunks(columns).map(|group| {
+                            card_row(
+                                group
+                                    .iter()
+                                    .map(|database| self.engine_card(p, database, cx)),
+                                group.len(),
+                                columns,
+                            )
+                        }))
+                        .into_any_element()
+                }
+            })
     }
 
     fn engine_card(&self, p: Palette, database: &Database, cx: &Context<Self>) -> Stateful<Div> {
@@ -1131,7 +1177,6 @@ impl Desktop {
             PageTab::Versions => self.versions_panel(p, id, cx),
             PageTab::Configuration => self.database_settings(p, database, cx),
             PageTab::Logs => self.log_panel(p, id, cx),
-            PageTab::Manage => self.manage_panel(p, database, cx),
             PageTab::Backups => self.backups_panel(p, database, cx),
         };
         let tabs = self.tabs(id);
@@ -1199,7 +1244,6 @@ impl Desktop {
                                     PageTab::Versions => t("Versions"),
                                     PageTab::Configuration => t("Configuration"),
                                     PageTab::Logs => t("Logs & processes"),
-                                    PageTab::Manage => t("Manage"),
                                     PageTab::Backups => t("Backups"),
                                 }))
                             },
@@ -2142,7 +2186,23 @@ fn engine_logo(id: EngineId) -> Icon {
         EngineId::Postgres => "brand/postgresql.svg",
         EngineId::MariaDb => "brand/mariadb.svg",
         EngineId::MongoDb => "brand/mongodb.svg",
+        EngineId::MySql => "brand/mysql.svg",
         EngineId::Redis => "brand/redis.svg",
+        EngineId::Elasticsearch => "brand/elasticsearch.svg",
+        EngineId::ClickHouse => "brand/clickhouse.svg",
+        EngineId::Dolt => "brand/database.svg",
+        EngineId::Dragonfly => "brand/database.svg",
+        EngineId::H2 => "brand/h2.svg",
+        EngineId::Hsqldb => "brand/database.svg",
+        EngineId::InfluxDb => "brand/influxdb.svg",
+        EngineId::Meilisearch => "brand/meilisearch.svg",
+        EngineId::Nats => "brand/nats.svg",
+        EngineId::Neo4j => "brand/neo4j.svg",
+        EngineId::Rqlite => "brand/database.svg",
+        EngineId::SurrealDb => "brand/surrealdb.svg",
+        EngineId::Typesense => "brand/database.svg",
+        EngineId::VictoriaMetrics => "brand/victoriametrics.svg",
+        EngineId::Weaviate => "brand/database.svg",
     })
 }
 
@@ -2152,7 +2212,23 @@ fn engine_color(id: EngineId) -> u32 {
         EngineId::Postgres => 0x336791,
         EngineId::MariaDb => 0x0f8b8d,
         EngineId::MongoDb => 0x3f9142,
+        EngineId::MySql => 0x4479a1,
         EngineId::Redis => 0xd8382c,
+        EngineId::Elasticsearch => 0x0b64dd,
+        EngineId::ClickHouse => 0xc99a00,
+        EngineId::Dolt => 0x1a9e87,
+        EngineId::Dragonfly => 0x6c3fc5,
+        EngineId::H2 => 0x09476b,
+        EngineId::Hsqldb => 0x2f6fa8,
+        EngineId::InfluxDb => 0x22adf6,
+        EngineId::Meilisearch => 0xff5caa,
+        EngineId::Nats => 0x27aae1,
+        EngineId::Neo4j => 0x4581c3,
+        EngineId::Rqlite => 0x2c7a9b,
+        EngineId::SurrealDb => 0xff00a0,
+        EngineId::Typesense => 0xd62f6b,
+        EngineId::VictoriaMetrics => 0x621773,
+        EngineId::Weaviate => 0x4aa35a,
     }
 }
 
@@ -2494,7 +2570,27 @@ fn description(id: EngineId) -> &'static str {
         EngineId::Postgres => "Production-grade relational SQL database for web applications.",
         EngineId::MariaDb => "SQL database compatible with the MySQL protocol and tooling.",
         EngineId::MongoDb => "BSON-based NoSQL document store with a flexible schema.",
+        EngineId::MySql => "The most widely used open-source relational SQL database.",
         EngineId::Redis => "In-memory key-value store for caching, sessions, and message queues.",
+        EngineId::Elasticsearch => "Search and analytics engine for full-text search and logs.",
+        EngineId::ClickHouse => {
+            "Column-oriented analytics database for fast queries over large datasets."
+        }
+        EngineId::Dolt => "MySQL-compatible SQL database with Git-style version control for data.",
+        EngineId::Dragonfly => "Fast Redis-compatible in-memory data store.",
+        EngineId::H2 => "Lightweight Java SQL database with a TCP server.",
+        EngineId::Hsqldb => "Small, standards-compliant Java SQL database (HyperSQL).",
+        EngineId::InfluxDb => "Time series database for metrics, events, and sensor data.",
+        EngineId::Meilisearch => "Fast, typo-tolerant search engine with a simple REST API.",
+        EngineId::Nats => "Lightweight messaging system with persistent streams (JetStream).",
+        EngineId::Neo4j => "Graph database queried with Cypher for connected data.",
+        EngineId::Rqlite => "Lightweight distributed SQLite database with an HTTP API.",
+        EngineId::SurrealDb => "Multi-model database for documents, graphs, and relational data.",
+        EngineId::Typesense => "Typo-tolerant search engine with an instant-search API.",
+        EngineId::VictoriaMetrics => {
+            "Time series database and monitoring store compatible with Prometheus."
+        }
+        EngineId::Weaviate => "Vector database for semantic search and AI applications.",
     }
 }
 
@@ -2504,7 +2600,23 @@ fn engine_kind(id: EngineId) -> &'static str {
         EngineId::Postgres => "sql · relational",
         EngineId::MariaDb => "sql · mysql-compat",
         EngineId::MongoDb => "document · nosql",
+        EngineId::MySql => "sql · relational",
         EngineId::Redis => "in-memory · kv",
+        EngineId::Elasticsearch => "search · json/http",
+        EngineId::ClickHouse => "analytics · columnar",
+        EngineId::Dolt => "sql · mysql-compat · versioned",
+        EngineId::Dragonfly => "in-memory · redis-compat",
+        EngineId::H2 => "sql · java",
+        EngineId::Hsqldb => "sql · java",
+        EngineId::InfluxDb => "time series · http",
+        EngineId::Meilisearch => "search · rest",
+        EngineId::Nats => "messaging · streams",
+        EngineId::Neo4j => "graph · cypher",
+        EngineId::Rqlite => "sql · sqlite",
+        EngineId::SurrealDb => "multi-model",
+        EngineId::Typesense => "search · rest",
+        EngineId::VictoriaMetrics => "time series · prometheus",
+        EngineId::Weaviate => "vector · rest/grpc",
     }
 }
 
@@ -2531,11 +2643,30 @@ fn size_label(mib: u32) -> String {
 
 fn data_note(id: EngineId) -> &'static str {
     match id {
-        EngineId::Postgres | EngineId::Redis => {
+        EngineId::Postgres
+        | EngineId::Redis
+        | EngineId::Elasticsearch
+        | EngineId::Dolt
+        | EngineId::Dragonfly
+        | EngineId::Hsqldb
+        | EngineId::InfluxDb
+        | EngineId::Nats
+        | EngineId::Neo4j
+        | EngineId::Rqlite
+        | EngineId::SurrealDb
+        | EngineId::Typesense
+        | EngineId::VictoriaMetrics => {
             "Data is stored separately per major version. Versions within one major share data, \
              so installing another major never mixes with or opens data that is in use."
         }
-        EngineId::Qdrant | EngineId::MariaDb | EngineId::MongoDb => {
+        EngineId::Qdrant
+        | EngineId::MariaDb
+        | EngineId::MongoDb
+        | EngineId::MySql
+        | EngineId::ClickHouse
+        | EngineId::H2
+        | EngineId::Meilisearch
+        | EngineId::Weaviate => {
             "Data is stored separately per series (major.minor). Versions within one series share data, \
              so installing another series never mixes with or opens data that is in use."
         }

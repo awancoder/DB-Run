@@ -61,7 +61,7 @@ enum Page {
     Database(EngineId),
 }
 
-/// PageTab di halaman sebuah database. PageTab Kelola hanya ada untuk engine yang punya fitur administrasi.
+/// PageTab di halaman sebuah database.
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum PageTab {
     Connection,
@@ -70,7 +70,6 @@ enum PageTab {
     Versions,
     Configuration,
     Logs,
-    Manage,
     Backups,
 }
 
@@ -274,8 +273,8 @@ struct ConfigView {
 /// Bahasa penyorotan sintaks untuk berkas konfigurasi tiap engine.
 fn config_language(id: EngineId) -> &'static str {
     match id {
-        EngineId::MongoDb | EngineId::Qdrant => "yaml",
-        EngineId::Postgres | EngineId::MariaDb | EngineId::Redis => "bash",
+        EngineId::MongoDb | EngineId::Qdrant | EngineId::Elasticsearch => "yaml",
+        _ => "bash",
     }
 }
 
@@ -298,6 +297,10 @@ struct Desktop {
     new_password: Entity<InputState>,
     extension_search: Entity<InputState>,
     log_search: Entity<InputState>,
+    /// Pencarian daftar database di sidebar dan Home.
+    engine_search: Entity<InputState>,
+    /// Pencarian terpisah di halaman Home (satu isian tidak boleh tampil dua kali).
+    home_search: Entity<InputState>,
     log_errors_only: bool,
     /// 0 = keluaran langsung server; n > 0 = berkas log ke-n milik database.
     log_source: usize,
@@ -403,7 +406,11 @@ impl Desktop {
         let extension_search =
             cx.new(|cx| InputState::new(window, cx).placeholder(t("Search extensions")));
         let log_search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Filter log")));
-        for input in [&extension_search, &log_search] {
+        let engine_search =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t("Search databases")));
+        let home_search =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t("Search databases")));
+        for input in [&extension_search, &log_search, &engine_search, &home_search] {
             cx.observe(input, |_, _, cx| cx.notify()).detach();
         }
 
@@ -428,6 +435,8 @@ impl Desktop {
             new_password,
             extension_search,
             log_search,
+            engine_search,
+            home_search,
             log_errors_only: false,
             log_source: 0,
             log_file: Vec::new(),
@@ -530,18 +539,16 @@ impl Desktop {
 
     /// PageTab yang tampil untuk sebuah database, berurutan.
     fn tabs(&self, id: EngineId) -> Vec<PageTab> {
-        let admin = self.settings.get(id).capabilities.is_some_and(|caps| {
-            caps.admin.databases || caps.admin.password || caps.admin.extensions
-        });
         let mut tabs = vec![PageTab::Connection];
         if self.settings.get(id).browse.is_some() {
             tabs.push(PageTab::Data);
         }
-        tabs.extend([PageTab::Versions, PageTab::Configuration, PageTab::Logs]);
-        if admin {
-            tabs.push(PageTab::Manage);
-        }
-        tabs.push(PageTab::Backups);
+        tabs.extend([
+            PageTab::Versions,
+            PageTab::Configuration,
+            PageTab::Logs,
+            PageTab::Backups,
+        ]);
         tabs
     }
 
@@ -569,7 +576,6 @@ impl Desktop {
                     self.load_config(id);
                 }
             }
-            PageTab::Manage => self.load_manage(id, cx),
             PageTab::Backups => {
                 let _ = self.commands.send(Command::ListBackups(id));
             }
@@ -986,7 +992,7 @@ impl Desktop {
                 if let (Some(Command::Start(id) | Command::Stop(id)), Page::Database(open)) =
                     (command.as_ref(), self.page)
                     && *id == open
-                    && matches!(self.tab, PageTab::Manage | PageTab::Backups)
+                    && self.tab == PageTab::Backups
                 {
                     self.load_tab(open, cx);
                 }

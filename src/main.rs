@@ -22,7 +22,24 @@ use dbrun::{
 };
 use tokio::sync::{broadcast, oneshot};
 
-const USAGE: &str = "Usage: dbrun <qdrant|postgres|mariadb|mongodb|redis> <run | versions | install [version] | use <version> | remove <version>>.";
+/// Daftar engine diambil dari `EngineId::ALL`, jadi engine baru otomatis ikut tercantum.
+fn usage() -> String {
+    let engines = EngineId::ALL.map(EngineId::as_str).join("|");
+    tf!(
+        "Usage: dbrun <{engines}> <run | versions | install [version] | use <version> | remove <version>>.",
+        engines = engines
+    )
+}
+
+/// Engine yang tidak punya paket untuk komputer ini (katalog platform kosong).
+fn unavailable(id: EngineId) -> String {
+    tf!(
+        "The {engine} package is not available for {os} {arch}",
+        engine = id.display_name(),
+        os = std::env::consts::OS,
+        arch = std::env::consts::ARCH
+    )
+}
 
 fn main() -> EngineResult<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -125,12 +142,12 @@ async fn run_cli(args: &[String]) -> EngineResult<()> {
     let (name, action, version) = match args {
         [name, action] => (name, action, None),
         [name, action, version] => (name, action, Some(version.as_str())),
-        _ => return Err(t(USAGE).into()),
+        _ => return Err(usage().into()),
     };
     let id = EngineId::ALL
         .into_iter()
         .find(|id| id.as_str() == name)
-        .ok_or(t(USAGE))?;
+        .ok_or_else(usage)?;
     let paths = AppPaths::discover()?;
     let config_file = paths.config_file.clone();
     let manager = DatabaseManager::load(paths, engines::registered()).map_err(|error| {
@@ -178,12 +195,15 @@ async fn run_cli(args: &[String]) -> EngineResult<()> {
             );
         }
         ("run", None) => run_database(manager, id).await?,
-        _ => return Err(t(USAGE).into()),
+        _ => return Err(usage().into()),
     }
     Ok(())
 }
 
 fn latest_version(id: EngineId) -> EngineResult<&'static str> {
+    if !engines::supported(id) {
+        return Err(unavailable(id).into());
+    }
     latest_stable(engines::releases(id))
         .map(|release| release.version)
         .ok_or_else(|| tf!("The {name} catalog is empty", name = id.display_name()).into())
@@ -192,6 +212,9 @@ fn latest_version(id: EngineId) -> EngineResult<&'static str> {
 async fn print_versions(manager: &DatabaseManager, id: EngineId) {
     let config = manager.configuration().await;
     let database = config.databases.get(&id);
+    if !engines::supported(id) {
+        println!("{}", unavailable(id));
+    }
     for release in engines::releases(id) {
         let state = match database {
             Some(database) if database.active == release.version => t("active"),

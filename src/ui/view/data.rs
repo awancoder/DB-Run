@@ -159,8 +159,12 @@ impl Desktop {
             BrowseKind::Sql => t("TABLES"),
             BrowseKind::Redis => t("KEYS"),
             BrowseKind::Qdrant | BrowseKind::Mongo => t("COLLECTIONS"),
+            BrowseKind::Elastic => t("INDICES"),
         };
         let busy = state.loading.objects || state.loading.containers;
+        if state.managing {
+            return self.manage_sidebar(p, id, state, title, cx);
+        }
         panel(p)
             .w(px(264.))
             .flex_none()
@@ -172,7 +176,7 @@ impl Desktop {
                     .px_3()
                     .pt_2p5()
                     .pb_1p5()
-                    .child(section_label(p, title))
+                    .child(self.sidebar_switch(p, id, state, title, cx))
                     .child(
                         Button::new("data-refresh-objects")
                             .ghost()
@@ -206,6 +210,83 @@ impl Desktop {
                 ),
             )
             .child(self.object_list(p, id, state, cx))
+    }
+
+    /// Judul panel kiri; bila engine punya fitur admin, dua pilihan: daftar tabel dan Kelola.
+    pub(super) fn sidebar_switch(
+        &self,
+        p: Palette,
+        id: EngineId,
+        state: &DataState,
+        title: &'static str,
+        cx: &Context<Self>,
+    ) -> Div {
+        if !self.has_admin(id) {
+            return section_label(p, title);
+        }
+        let pill = |key: &'static str, label: &'static str, active: bool, managing: bool| {
+            div()
+                .id(key)
+                .px_1p5()
+                .py_0p5()
+                .rounded(px(4.))
+                .cursor_pointer()
+                .text_size(px(11.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(if active { p.ink } else { p.subtle }))
+                .when(active, |pill| pill.bg(rgb(p.sidebar_active)))
+                .hover(move |style| style.bg(rgb(p.sidebar_active)))
+                .child(label)
+                .on_click(cx.listener(move |view, _, _, cx| view.set_managing(id, managing, cx)))
+        };
+        row()
+            .gap_0p5()
+            .child(pill("sidebar-objects", title, !state.managing, false))
+            .child(pill("sidebar-manage", t("MANAGE"), state.managing, true))
+    }
+
+    /// Engine ini punya fitur administrasi (database, kata sandi, atau ekstensi).
+    pub(super) fn has_admin(&self, id: EngineId) -> bool {
+        self.settings.get(id).capabilities.is_some_and(|caps| {
+            caps.admin.databases || caps.admin.password || caps.admin.extensions
+        })
+    }
+
+    /// Panel kiri dalam mode Kelola: judul, tombol segarkan, lalu isi yang bergulir.
+    fn manage_sidebar(
+        &self,
+        p: Palette,
+        id: EngineId,
+        state: &DataState,
+        title: &'static str,
+        cx: &Context<Self>,
+    ) -> Div {
+        let busy = state.loading.objects || state.loading.containers;
+        panel(p)
+            .w(px(264.))
+            .flex_none()
+            .h_full()
+            .overflow_hidden()
+            .child(
+                row()
+                    .justify_between()
+                    .px_3()
+                    .pt_2p5()
+                    .pb_1p5()
+                    .child(self.sidebar_switch(p, id, state, title, cx))
+                    .child(
+                        Button::new("data-refresh-objects")
+                            .ghost()
+                            .small()
+                            .icon(Glyph::RefreshCw)
+                            .tooltip(t("Refresh"))
+                            .loading(busy)
+                            .on_click(
+                                cx.listener(move |view, _, _, cx| view.refresh_sidebar(id, cx)),
+                            ),
+                    ),
+            )
+            .child(self.manage_panel(p, self.settings.get(id), cx))
     }
 
     fn container_picker(
@@ -275,6 +356,7 @@ impl Desktop {
                     BrowseKind::Sql => t("No tables"),
                     BrowseKind::Redis => t("No keys"),
                     BrowseKind::Qdrant | BrowseKind::Mongo => t("No collections"),
+                    BrowseKind::Elastic => t("No indices"),
                 },
             )
             .p_4()
@@ -441,6 +523,7 @@ impl Desktop {
             BrowseKind::Sql => t("Select a table on the left to see its rows."),
             BrowseKind::Redis => t("Select a key on the left to see its value."),
             BrowseKind::Qdrant => t("Select a collection on the left to see its points."),
+            BrowseKind::Elastic => t("Select an index on the left to see its documents."),
             BrowseKind::Mongo => t("Select a collection on the left to see its documents."),
         }
     }

@@ -17,6 +17,8 @@ pub enum ArchiveFormat {
     Zip,
     Tar,
     TarGz,
+    /// Bukan arsip: satu berkas (program atau jar) yang disimpan dengan nama ini.
+    File(&'static str),
 }
 
 /// Berapa kali satu unduhan dicoba bila jaringan terputus di tengah jalan.
@@ -51,6 +53,20 @@ impl Budget {
         self.entries = self.entries.checked_sub(1).ok_or_else(too_large)?;
         Ok(())
     }
+}
+
+/// Simpan berkas unduhan apa adanya sebagai `name` di dalam `destination`. Di Unix diberi izin
+/// jalan, karena program tunggal diunduh tanpa bit eksekusi.
+fn store_file(mut archive: File, destination: &Path, name: &str) -> io::Result<()> {
+    let path = destination.join(name);
+    let mut file = File::create(&path)?;
+    io::copy(&mut archive, &mut file)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+    }
+    Ok(())
 }
 
 fn too_large() -> io::Error {
@@ -124,6 +140,7 @@ impl Downloader {
                 ArchiveFormat::TarGz => {
                     extract_tar(MultiGzDecoder::new(archive), &extracted, &mut budget)?
                 }
+                ArchiveFormat::File(name) => store_file(archive, &extracted, name)?,
             }
 
             Ok(staging)

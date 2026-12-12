@@ -7,7 +7,7 @@ use dbrun::{
     core::{
         browse::{
             BrowseFeatures, BrowseKind, BrowseObject, Container, Grid, RowRequest,
-            is_destructive_mongo, is_destructive_redis, is_destructive_sql,
+            is_destructive_elastic, is_destructive_mongo, is_destructive_redis, is_destructive_sql,
         },
         config::EngineId,
     },
@@ -113,6 +113,8 @@ pub struct CellRef {
 
 pub struct DataState {
     pub features: BrowseFeatures,
+    /// Panel kiri menampilkan Kelola (database, kata sandi, ekstensi), bukan daftar tabel.
+    pub managing: bool,
     pub tab: DataTab,
     pub containers: Load<Vec<Container>>,
     pub container: Option<String>,
@@ -161,6 +163,7 @@ pub fn search_placeholder(kind: BrowseKind) -> &'static str {
         BrowseKind::Sql => t("Search tables"),
         BrowseKind::Redis => t("Search keys (pattern)"),
         BrowseKind::Qdrant | BrowseKind::Mongo => t("Search collections"),
+        BrowseKind::Elastic => t("Search indices"),
     }
 }
 
@@ -168,6 +171,7 @@ pub fn search_placeholder(kind: BrowseKind) -> &'static str {
 pub fn filter_placeholder(kind: BrowseKind) -> &'static str {
     match kind {
         BrowseKind::Mongo => t("Filter, e.g. {age: {$gt: 18}}"),
+        BrowseKind::Elastic => t("Query string, e.g. status:active AND age:>30"),
         _ => t("WHERE clause, e.g. id > 10"),
     }
 }
@@ -208,7 +212,7 @@ pub(super) fn create(
     let search =
         cx.new(|cx| InputState::new(window, cx).placeholder(search_placeholder(features.kind)));
     let vocab = Rc::new(RefCell::new(Vocabulary::default()));
-    let dialect = if id == EngineId::MariaDb {
+    let dialect = if matches!(id, EngineId::MariaDb | EngineId::MySql) {
         Dialect::MariaDb
     } else {
         Dialect::Postgres
@@ -236,7 +240,7 @@ pub(super) fn create(
             BrowseKind::Mongo => {
                 data_suggest::attach(&mut state, Rc::clone(&vocab), Mode::MongoFilter, dialect);
             }
-            BrowseKind::Redis | BrowseKind::Qdrant => {}
+            BrowseKind::Redis | BrowseKind::Qdrant | BrowseKind::Elastic => {}
         }
         state
     });
@@ -253,6 +257,7 @@ pub(super) fn create(
             BrowseKind::Mongo => {
                 data_suggest::attach(&mut state, Rc::clone(&vocab), Mode::MongoConsole, dialect);
             }
+            BrowseKind::Elastic => state = state.language("json"),
             BrowseKind::Qdrant => {}
         }
         state
@@ -300,6 +305,7 @@ pub(super) fn create(
 
     DataState {
         features,
+        managing: false,
         tab: DataTab::Rows,
         containers: Load::Idle,
         container: None,
@@ -410,6 +416,7 @@ impl Desktop {
         let Some(state) = self.data.get(&id) else {
             return;
         };
+        let managing = state.managing;
         let (containers, idle_containers, idle_objects) = (
             state.features.containers,
             state.containers.is_idle() && !state.loading.containers,
@@ -419,6 +426,9 @@ impl Desktop {
             self.load_containers(id);
         } else if !containers && idle_objects {
             self.load_objects(id, cx);
+        }
+        if managing {
+            self.load_manage(id, cx);
         }
         cx.notify();
     }
@@ -513,6 +523,10 @@ impl Desktop {
         if !self.processes.contains_key(&id) {
             return;
         }
+        if self.data.get(&id).is_some_and(|state| state.managing) {
+            self.load_manage(id, cx);
+            return;
+        }
         let containers = self
             .data
             .get(&id)
@@ -580,6 +594,21 @@ impl Desktop {
         let filter = state.filter.clone();
         filter.update(cx, |input, cx| input.set_value("", window, cx));
         self.load_current_tab(id, cx);
+        cx.notify();
+    }
+
+    /// Ganti isi panel kiri antara daftar tabel dan Kelola.
+    pub(super) fn set_managing(&mut self, id: EngineId, managing: bool, cx: &mut Context<Self>) {
+        let Some(state) = self.data.get_mut(&id) else {
+            return;
+        };
+        if state.managing == managing {
+            return;
+        }
+        state.managing = managing;
+        if managing {
+            self.load_manage(id, cx);
+        }
         cx.notify();
     }
 
@@ -1017,6 +1046,7 @@ fn changes_data(kind: BrowseKind, text: &str) -> bool {
         BrowseKind::Sql => is_destructive_sql(text),
         BrowseKind::Redis => redis_lines(text).any(is_destructive_redis),
         BrowseKind::Mongo => is_destructive_mongo(text),
+        BrowseKind::Elastic => is_destructive_elastic(text),
         BrowseKind::Qdrant => false,
     }
 }

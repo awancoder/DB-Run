@@ -34,12 +34,14 @@ use tokio::{
     net::TcpStream,
 };
 
-const PORTS: [(EngineId, u16); 5] = [
+const PORTS: [(EngineId, u16); 7] = [
     (EngineId::Redis, 26379),
     (EngineId::Postgres, 26432),
     (EngineId::MariaDb, 26306),
+    (EngineId::MySql, 26307),
     (EngineId::MongoDb, 26017),
     (EngineId::Qdrant, 26333),
+    (EngineId::Elasticsearch, 29200),
 ];
 
 /// Folder binary terpasang untuk `id`: `<binaries>/<engine>-<versi>`; versi terbesar yang ada.
@@ -309,8 +311,12 @@ async fn scenarios(manager: &Arc<DatabaseManager>, client: &mut Client, ids: &[E
             EngineId::Redis => redis(manager, client).await,
             EngineId::Postgres => sql(manager, client, "postgres", "postgres").await,
             EngineId::MariaDb => sql(manager, client, "mariadb", "app").await,
+            EngineId::MySql => sql(manager, client, "mysql", "app").await,
             EngineId::MongoDb => mongo(manager, client).await,
             EngineId::Qdrant => qdrant(client).await,
+            EngineId::Elasticsearch => elasticsearch(client).await,
+            // Engine dari spesifikasi server belum punya skenario data di sini.
+            _ => {}
         }
         // Setiap skenario menutup dengan penulisan dimatikan lagi.
         manager.set_mcp_write(false).await.unwrap();
@@ -696,7 +702,7 @@ async fn redis(manager: &Arc<DatabaseManager>, client: &mut Client) {
 /// PostgreSQL dan MariaDB: skema sama, `container` = nama database.
 async fn sql(manager: &Arc<DatabaseManager>, client: &mut Client, engine: &str, database: &str) {
     manager.set_mcp_write(true).await.unwrap();
-    if engine == "mariadb" {
+    if engine == "mariadb" || engine == "mysql" {
         client
             .run(engine, "", "CREATE DATABASE IF NOT EXISTS app")
             .await;
@@ -867,6 +873,18 @@ async fn qdrant(client: &mut Client) {
         format!("qdrant lists nothing: {objects}"),
     );
     client.refused("qdrant", "x", "SELECT 1").await;
+}
+
+/// Elasticsearch: indeks kosong terlihat lewat alat data, dan penulisan ditolak tanpa izin.
+async fn elasticsearch(client: &mut Client) {
+    let objects = client
+        .ok("list_objects", json!({ "engine": "elasticsearch" }))
+        .await;
+    client.expect(
+        objects["objects"].as_array().is_some_and(Vec::is_empty),
+        format!("elasticsearch starts without indices: {objects}"),
+    );
+    client.refused("elasticsearch", "", "PUT /blocked").await;
 }
 
 async fn mongo(manager: &Arc<DatabaseManager>, client: &mut Client) {

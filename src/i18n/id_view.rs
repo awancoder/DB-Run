@@ -31,6 +31,71 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Database SQL relasional standar produksi untuk aplikasi web.",
     ),
     (
+        "Column-oriented analytics database for fast queries over large datasets.",
+        "Database analitik berorientasi kolom untuk kueri cepat pada data besar.",
+    ),
+    (
+        "MySQL-compatible SQL database with Git-style version control for data.",
+        "Database SQL kompatibel MySQL dengan kontrol versi data ala Git.",
+    ),
+    (
+        "Fast Redis-compatible in-memory data store.",
+        "Penyimpanan data in-memory yang cepat dan kompatibel dengan Redis.",
+    ),
+    (
+        "Lightweight Java SQL database with a TCP server.",
+        "Database SQL Java yang ringan dengan server TCP.",
+    ),
+    (
+        "Small, standards-compliant Java SQL database (HyperSQL).",
+        "Database SQL Java yang kecil dan sesuai standar (HyperSQL).",
+    ),
+    (
+        "Time series database for metrics, events, and sensor data.",
+        "Database deret waktu untuk metrik, peristiwa, dan data sensor.",
+    ),
+    (
+        "Fast, typo-tolerant search engine with a simple REST API.",
+        "Mesin pencari cepat yang toleran salah ketik dengan REST API sederhana.",
+    ),
+    (
+        "Lightweight messaging system with persistent streams (JetStream).",
+        "Sistem pesan ringan dengan aliran data persisten (JetStream).",
+    ),
+    (
+        "Graph database queried with Cypher for connected data.",
+        "Database graf yang dikueri dengan Cypher untuk data yang saling terhubung.",
+    ),
+    (
+        "Lightweight distributed SQLite database with an HTTP API.",
+        "Database SQLite terdistribusi yang ringan dengan API HTTP.",
+    ),
+    (
+        "Multi-model database for documents, graphs, and relational data.",
+        "Database multi-model untuk dokumen, graf, dan data relasional.",
+    ),
+    (
+        "Typo-tolerant search engine with an instant-search API.",
+        "Mesin pencari toleran salah ketik dengan API pencarian instan.",
+    ),
+    (
+        "Time series database and monitoring store compatible with Prometheus.",
+        "Database deret waktu dan penyimpanan pemantauan yang kompatibel dengan Prometheus.",
+    ),
+    (
+        "Vector database for semantic search and AI applications.",
+        "Database vektor untuk pencarian semantik dan aplikasi AI.",
+    ),
+    ("Search databases", "Cari database"),
+    (
+        "No databases match your search.",
+        "Tidak ada database yang cocok dengan pencarian.",
+    ),
+    (
+        "The most widely used open-source relational SQL database.",
+        "Database SQL relasional open source yang paling banyak dipakai.",
+    ),
+    (
         "SQL database compatible with the MySQL protocol and tooling.",
         "Database SQL yang kompatibel dengan protokol dan tooling MySQL.",
     ),
@@ -242,4 +307,8 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("{hours} h {minutes} min", "{hours} jam {minutes} mnt"),
     ("{minutes} min {secs} s", "{minutes} mnt {secs} dtk"),
     ("{seconds} s", "{seconds} dtk"),
+    (
+        "Search and analytics engine for full-text search and logs.",
+        "Mesin pencarian dan analitik untuk pencarian teks penuh dan log.",
+    ),
 ];

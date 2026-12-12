@@ -3,7 +3,10 @@
 use std::sync::Arc;
 
 use dbrun::{
-    core::{config::AppPaths, manager::DatabaseManager},
+    core::{
+        config::{AppPaths, EngineId},
+        manager::DatabaseManager,
+    },
     engines,
     mcp::McpServer,
 };
@@ -215,7 +218,10 @@ async fn mcp_server_enforces_access_and_serves_tools() {
     let (is_error, databases) =
         tool_text(&rpc(port, &token, call("list_databases", json!({}))).await);
     assert!(!is_error);
-    assert_eq!(databases["engines"].as_array().unwrap().len(), 5);
+    assert_eq!(
+        databases["engines"].as_array().unwrap().len(),
+        EngineId::ALL.len()
+    );
     assert_eq!(databases["engines"][0]["installed"], false);
     assert_eq!(
         databases["permissions"],
@@ -315,7 +321,7 @@ async fn mcp_server_enforces_access_and_serves_tools() {
         tool_text(&rpc(port, &token, call("get_resource_usage", json!({}))).await);
     assert!(
         !is_error
-            && usage["engines"].as_array().unwrap().len() == 5
+            && usage["engines"].as_array().unwrap().len() == EngineId::ALL.len()
             && usage["machine"]["total_memory_bytes"].as_u64().unwrap() > 0
     );
     let (is_error, versions) = tool_text(
@@ -440,10 +446,10 @@ async fn mcp_settings_persist_and_reject_engine_ports() {
     assert_eq!(config.url(), "http://127.0.0.1:7411/mcp");
 }
 
-/// Mengunduh Redis (~42 MiB) ke folder sementara: dilewati secara bawaan.
+/// Mengunduh Qdrant (~30 MiB) ke folder sementara: dilewati secara bawaan.
 /// `cargo test --test mcp_http -- --ignored`
 #[tokio::test]
-#[ignore = "downloads Redis"]
+#[ignore = "downloads Qdrant"]
 async fn mcp_installs_and_uninstalls_a_version_in_the_background() {
     let home = tempfile::tempdir().unwrap();
     let manager = Arc::new(
@@ -499,7 +505,7 @@ async fn mcp_installs_and_uninstalls_a_version_in_the_background() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|e| e["engine"] == "redis")
+            .find(|e| e["engine"] == "qdrant")
             .unwrap()
             .clone();
         state = redis["installation"].clone();
@@ -537,6 +543,6 @@ async fn mcp_installs_and_uninstalls_a_version_in_the_background() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|e| e["engine"] == "redis" && e["installed"] == false)
+            .any(|e| e["engine"] == "qdrant" && e["installed"] == false)
     );
 }

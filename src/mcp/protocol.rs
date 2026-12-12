@@ -11,7 +11,7 @@ use super::{shared::Shared, tools};
 /// Versi protokol yang dipahami, dari yang terbaru. Klien yang meminta versi lain diberi yang terbaru.
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS: &str = "Local databases managed by DB Run (PostgreSQL, MariaDB, MongoDB, Redis, Qdrant). \
+const INSTRUCTIONS: &str = "Local databases managed by DB Run (PostgreSQL, MariaDB, MySQL, MongoDB, Redis, Qdrant, Elasticsearch). \
 Start with list_databases: it shows what is installed and running and which permissions the user granted. \
 Explore with list_containers, list_objects, describe_object and read_rows, run statements with run_query, and check \
 health with get_resource_usage and get_logs. Data changes (including DDL) and management actions \

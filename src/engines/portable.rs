@@ -214,6 +214,23 @@ pub fn read_password(data_dir: &Path) -> EngineResult<String> {
     Ok(password.to_owned())
 }
 
+/// Kata sandi acak (48 karakter heksadesimal) untuk server yang butuh rahasia sejak start pertama.
+/// Dibuat sekali dan disimpan di folder data; pemanggilan berikutnya membaca yang sudah ada.
+pub fn ensure_password(data_dir: &Path) -> EngineResult<String> {
+    if data_dir.join(CREDENTIAL_FILE).is_file() {
+        return read_password(data_dir);
+    }
+    fs::create_dir_all(data_dir)?;
+    let mut random = [0u8; 24];
+    getrandom::fill(&mut random).map_err(|error| io::Error::other(error.to_string()))?;
+    let mut password = String::with_capacity(random.len() * 2);
+    for byte in random {
+        write!(password, "{byte:02x}")?;
+    }
+    write_password(data_dir, &password)?;
+    Ok(password)
+}
+
 /// Simpan kata sandi baru yang dipakai DB Run untuk menghubungi dan menghentikan database.
 pub fn write_password(data_dir: &Path, password: &str) -> EngineResult<()> {
     if let Some(problem) = password_problem(password) {

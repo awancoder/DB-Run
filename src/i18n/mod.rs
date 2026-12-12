@@ -285,8 +285,17 @@ mod tests {
             ("core/manager.rs", include_str!("../core/manager.rs")),
             ("core/orphan.rs", include_str!("../core/orphan.rs")),
             ("engines/mod.rs", include_str!("../engines/mod.rs")),
+            (
+                "engines/elastic_client.rs",
+                include_str!("../engines/elastic_client.rs"),
+            ),
+            (
+                "engines/elasticsearch.rs",
+                include_str!("../engines/elasticsearch.rs"),
+            ),
             ("engines/mariadb.rs", include_str!("../engines/mariadb.rs")),
             ("engines/mongodb.rs", include_str!("../engines/mongodb.rs")),
+            ("engines/mysql.rs", include_str!("../engines/mysql.rs")),
             (
                 "engines/mongo_browse.rs",
                 include_str!("../engines/mongo_browse.rs"),

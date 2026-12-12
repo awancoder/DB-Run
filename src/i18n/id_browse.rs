@@ -9,6 +9,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ),
     // Panel kiri
     ("TABLES", "TABEL"),
+    ("MANAGE", "KELOLA"),
     ("KEYS", "KEY"),
     ("COLLECTIONS", "KOLEKSI"),
     ("Select database", "Pilih database"),
@@ -73,4 +74,16 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("function", "fungsi"),
     ("command", "perintah"),
     ("key", "key"),
+    // Elasticsearch
+    ("INDICES", "INDEKS"),
+    ("Search indices", "Cari indeks"),
+    ("No indices", "Tidak ada indeks"),
+    (
+        "Query string, e.g. status:active AND age:>30",
+        "Query string, mis. status:active AND age:>30",
+    ),
+    (
+        "Select an index on the left to see its documents.",
+        "Pilih indeks di kiri untuk melihat dokumennya.",
+    ),
 ];

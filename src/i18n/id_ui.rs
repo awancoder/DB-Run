@@ -2,8 +2,8 @@
 pub(super) const ENTRIES: &[(&str, &str)] = &[
     // main.rs (CLI)
     (
-        "Usage: dbrun <qdrant|postgres|mariadb|mongodb|redis> <run | versions | install [version] | use <version> | remove <version>>.",
-        "Gunakan dbrun <qdrant|postgres|mariadb|mongodb|redis> <run | versions | install [versi] | use <versi> | remove <versi>>.",
+        "Usage: dbrun <{engines}> <run | versions | install [version] | use <version> | remove <version>>.",
+        "Gunakan dbrun <{engines}> <run | versions | install [versi] | use <versi> | remove <versi>>.",
     ),
     (
         "Failed to load the DB Run configuration at {path} ({error})",

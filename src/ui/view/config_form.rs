@@ -64,6 +64,10 @@ impl Desktop {
         cx: &Context<Self>,
     ) -> Div {
         let id = database.id;
+        if database.capabilities.is_some_and(|caps| !caps.config_file) {
+            // Tidak ada berkas yang bisa diedit: jangan tampilkan editor kosong berbanner galat.
+            return column();
+        }
         let loaded = self
             .config_docs
             .get(&id)

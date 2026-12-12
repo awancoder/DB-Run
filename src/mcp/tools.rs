@@ -76,7 +76,7 @@ fn engine_property() -> Value {
 fn container_property() -> Value {
     json!({
         "type": "string",
-        "description": "Database name (PostgreSQL, MariaDB, MongoDB) or db index such as \"0\" (Redis). Omit for Qdrant. See list_containers."
+        "description": "Database name (PostgreSQL, MariaDB, MySQL, MongoDB) or db index such as \"0\" (Redis). Omit for Qdrant and Elasticsearch. See list_containers."
     })
 }
 
@@ -116,21 +116,23 @@ const MANAGE: &str = "[Needs \"Allow management\" in DB Run Settings] ";
 
 pub fn definitions(allow_write: bool) -> Vec<Value> {
     let query_description = if allow_write {
-        "Run a statement on a running engine: SQL (PostgreSQL, MariaDB), a Redis command, or a MongoDB command \
-         (JSON such as {\"find\": \"users\"} or shell style db.users.find({...}), show collections). \
+        "Run a statement on a running engine: SQL (PostgreSQL, MariaDB, MySQL), a Redis command, a MongoDB command \
+         (JSON such as {\"find\": \"users\"} or shell style db.users.find({...}), show collections), or an \
+         Elasticsearch REST request (first line METHOD /path, then a JSON body, e.g. POST /logs/_search). \
          DATA CHANGES ARE ENABLED: INSERT/UPDATE/DELETE and DDL (CREATE/ALTER/DROP) will modify the user's real \
          data. Prefer read statements unless the user asked for a change."
     } else {
-        "Run a READ-ONLY statement on a running engine: SQL SELECT/WITH/SHOW/EXPLAIN (PostgreSQL, MariaDB), a Redis \
-         read command (GET, HGETALL, SCAN, LRANGE, ...), or a MongoDB read command (JSON such as {\"find\": \"users\"} \
-         or shell style db.users.find({...}), show collections). Anything that changes data (including DDL) is \
+        "Run a READ-ONLY statement on a running engine: SQL SELECT/WITH/SHOW/EXPLAIN (PostgreSQL, MariaDB, MySQL), a Redis \
+         read command (GET, HGETALL, SCAN, LRANGE, ...), a MongoDB read command (JSON such as {\"find\": \"users\"} \
+         or shell style db.users.find({...}), show collections), or an Elasticsearch GET or search request \
+         (GET /_cat/indices, POST /logs/_search with a JSON body). Anything that changes data (including DDL) is \
          rejected; the user can allow changes in DB Run Settings. Qdrant has no query console."
     };
     let manage = |text: &str| format!("{MANAGE}{text}");
     let mut tools = vec![
         tool(
             "list_databases",
-            "Overview of the local engines managed by DB Run (PostgreSQL, MariaDB, MongoDB, Redis, Qdrant): installed, \
+            "Overview of the local engines managed by DB Run (PostgreSQL, MariaDB, MySQL, MongoDB, Redis, Qdrant, Elasticsearch): installed, \
              running, version, port, installation progress, and the permissions the user granted. Call this first.",
             json!({}),
             &[],
@@ -173,14 +175,14 @@ pub fn definitions(allow_write: bool) -> Vec<Value> {
         ),
         tool(
             "list_containers",
-            "List containers of a running engine: databases (PostgreSQL, MariaDB, MongoDB) or numbered db indexes (Redis). Qdrant has none.",
+            "List containers of a running engine: databases (PostgreSQL, MariaDB, MySQL, MongoDB) or numbered db indexes (Redis). Qdrant and Elasticsearch have none.",
             engine_only(),
             &["engine"],
             true,
         ),
         tool(
             "list_objects",
-            "List tables and views (PostgreSQL, MariaDB), collections (MongoDB, Qdrant) or keys (Redis) in a container. \
+            "List tables and views (PostgreSQL, MariaDB, MySQL), collections (MongoDB, Qdrant), indices (Elasticsearch) or keys (Redis) in a container. \
              `search` filters by name (Redis: a SCAN glob pattern). The list is capped.",
             json!({
                 "engine": engine_property(),
@@ -193,15 +195,15 @@ pub fn definitions(allow_write: bool) -> Vec<Value> {
         tool(
             "describe_object",
             "Show the structure of one object: columns, types and keys of a table; type, TTL and size of a Redis key; \
-             sampled field types and indexes of a MongoDB collection; configuration of a Qdrant collection.",
+             sampled field types and indexes of a MongoDB collection; configuration of a Qdrant collection; field mapping of an Elasticsearch index.",
             object_properties(json!({})),
             &["engine", "name"],
             true,
         ),
         tool(
             "read_rows",
-            "Read one page of rows (tables), documents (MongoDB), elements (Redis key) or points (Qdrant). \
-             `filter` is the text after WHERE for SQL, or a filter document such as {\"age\": {\"$gt\": 18}} for MongoDB.",
+            "Read one page of rows (tables), documents (MongoDB, Elasticsearch), elements (Redis key) or points (Qdrant). \
+             `filter` is the text after WHERE for SQL, a filter document such as {\"age\": {\"$gt\": 18}} for MongoDB, or a query string such as status:active AND age:>30 for Elasticsearch.",
             object_properties(json!({
                 "limit": { "type": "integer", "minimum": 1, "maximum": MAX_ROWS, "description": "Rows per page (default 50)." },
                 "offset": { "type": "integer", "minimum": 0, "description": "Rows to skip." },
@@ -280,7 +282,7 @@ pub fn definitions(allow_write: bool) -> Vec<Value> {
         tool(
             "manage_database",
             &manage(
-                "Create or drop a database on a running PostgreSQL or MariaDB server. `drop` deletes all its data and \
+                "Create or drop a database on a running PostgreSQL, MariaDB or MySQL server. `drop` deletes all its data and \
                  needs `confirm` equal to the name.",
             ),
             json!({
@@ -294,7 +296,7 @@ pub fn definitions(allow_write: bool) -> Vec<Value> {
         ),
         tool(
             "set_admin_password",
-            &manage("Change the administrator password of an engine (PostgreSQL, MariaDB, Redis). It is stored for DB Run too."),
+            &manage("Change the administrator password of an engine (PostgreSQL, MariaDB, MySQL, Redis). It is stored for DB Run too."),
             json!({ "engine": engine_property(), "password": { "type": "string", "description": "The new password." } }),
             &["engine", "password"],
             false,
@@ -530,6 +532,7 @@ fn kind_name(kind: BrowseKind) -> &'static str {
         BrowseKind::Redis => "redis",
         BrowseKind::Qdrant => "qdrant",
         BrowseKind::Mongo => "mongodb",
+        BrowseKind::Elastic => "elasticsearch",
     }
 }
 

@@ -15,18 +15,23 @@ macro_rules! exe {
     };
 }
 
+pub mod elasticsearch;
 pub mod mariadb;
 pub mod mongodb;
 pub mod postgres;
 pub mod qdrant;
 pub mod redis;
 
+mod elastic_client;
+mod generic;
 mod mongo_browse;
 mod mongo_bson;
 mod mongo_client;
+mod mysql;
 mod portable;
 mod process;
 mod redis_client;
+mod servers;
 mod sqlgrid;
 
 /// Aturan kata sandi yang boleh dipakai; mengembalikan alasan penolakan atau `None`.
@@ -42,23 +47,33 @@ use crate::core::{
 pub use process::{STOP_HELPER_ARGUMENT, stop_from_console_helper};
 
 pub fn registered() -> Vec<Box<dyn DbEngine>> {
-    vec![
+    let mut engines: Vec<Box<dyn DbEngine>> = vec![
         Box::new(qdrant::Qdrant),
         Box::new(postgres::Postgres),
-        Box::new(mariadb::MariaDb),
+        Box::new(mariadb::MySqlFamily::mariadb()),
         Box::new(mongodb::MongoDb),
+        Box::new(mariadb::MySqlFamily::mysql()),
         Box::new(redis::Redis),
-    ]
+        Box::new(elasticsearch::Elasticsearch),
+    ];
+    engines.extend(servers::engines());
+    engines
 }
 
 /// The versions of an engine for every platform.
 pub fn catalog(id: EngineId) -> &'static Catalog {
+    if let Some(catalog) = servers::catalog(id) {
+        return catalog;
+    }
     match id {
         EngineId::Qdrant => &qdrant::CATALOG,
         EngineId::Postgres => &postgres::CATALOG,
         EngineId::MariaDb => &mariadb::CATALOG,
         EngineId::MongoDb => &mongodb::CATALOG,
+        EngineId::MySql => &mysql::CATALOG,
         EngineId::Redis => &redis::CATALOG,
+        EngineId::Elasticsearch => &elasticsearch::CATALOG,
+        _ => unreachable!("engines built from a server spec are handled above"),
     }
 }
 
@@ -142,8 +157,9 @@ mod tests {
                 .iter()
                 .map(|release| release.version)
                 .collect();
+            // Hanya engine yang sudah ada di Windows sebelum pemilihan versi punya konfigurasi lama.
             assert!(
-                windows.contains(id.legacy_version()),
+                windows.is_empty() || windows.contains(id.legacy_version()),
                 "{id:?} lost the version that existing installs were migrated to"
             );
         }

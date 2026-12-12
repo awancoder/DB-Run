@@ -29,6 +29,7 @@ fn port_of(id: EngineId) -> u16 {
     match id {
         EngineId::Postgres => 24432,
         EngineId::MariaDb => 24306,
+        EngineId::MySql => 24307,
         other => unreachable!("{other:?} is not an SQL engine"),
     }
 }
@@ -93,7 +94,14 @@ fn flavor(id: EngineId) -> Flavor {
             "CREATE TABLE parent (id int PRIMARY KEY, name varchar(50) UNIQUE);\n\
              CREATE TABLE items (id int PRIMARY KEY, label text, note text, qty int, parent_id int, \
                                  INDEX items_qty (qty), FOREIGN KEY (parent_id) REFERENCES parent(id));",
-            "INSERT INTO items SELECT seq, CONCAT('row ', seq), NULL, seq % 7, 1 FROM seq_6_to_1500;",
+            if id == EngineId::MySql {
+                // MySQL has no sequence tables; its recursive CTEs stop at 1000 rows by default.
+                "SET SESSION cte_max_recursion_depth = 2000;\n\
+                 INSERT INTO items WITH RECURSIVE s (n) AS (SELECT 6 UNION ALL SELECT n + 1 FROM s WHERE n < 1500) \
+                 SELECT n, CONCAT('row ', n), NULL, n % 7, 1 FROM s;"
+            } else {
+                "INSERT INTO items SELECT seq, CONCAT('row ', seq), NULL, seq % 7, 1 FROM seq_6_to_1500;"
+            },
             "back\\\\slash",
         )
     };
@@ -608,6 +616,10 @@ async fn exercise(manager: &DatabaseManager, flavor: &Flavor) -> Result<(), Erro
     // Hasil besar: dipotong di MAX_GRID_ROWS baris.
     let big = if postgres {
         "SELECT g, repeat('x', 100) AS pad FROM generate_series(1, 5000) g"
+    } else if id == EngineId::MySql {
+        "SET SESSION cte_max_recursion_depth = 6000;\n\
+         WITH RECURSIVE s (seq) AS (SELECT 1 UNION ALL SELECT seq + 1 FROM s WHERE seq < 5000) \
+         SELECT seq, REPEAT('x', 100) AS pad FROM s"
     } else {
         "SELECT seq, REPEAT('x', 100) AS pad FROM seq_1_to_5000"
     };
@@ -617,6 +629,9 @@ async fn exercise(manager: &DatabaseManager, flavor: &Flavor) -> Result<(), Erro
     // Keluaran mentah melewati MAX_OUTPUT_BYTES: klien dihentikan, hasil sebagian ditandai terpotong.
     let huge = if postgres {
         "SELECT repeat('x', 1000000) AS pad FROM generate_series(1, 40)"
+    } else if id == EngineId::MySql {
+        "WITH RECURSIVE s (seq) AS (SELECT 1 UNION ALL SELECT seq + 1 FROM s WHERE seq < 40) \
+         SELECT REPEAT('x', 1000000) AS pad FROM s"
     } else {
         "SELECT REPEAT('x', 1000000) AS pad FROM seq_1_to_40"
     };
@@ -632,6 +647,8 @@ async fn exercise(manager: &DatabaseManager, flavor: &Flavor) -> Result<(), Erro
     // Batas waktu: bila pengguna mematikan batas server, klien dihentikan pada 30 detik.
     let sleeper = if postgres {
         "SET statement_timeout = 0; SELECT pg_sleep(100)"
+    } else if id == EngineId::MySql {
+        "SET max_execution_time = 0; SELECT SLEEP(100)"
     } else {
         "SET max_statement_time = 0; SELECT SLEEP(100)"
     };
@@ -646,6 +663,10 @@ async fn exercise(manager: &DatabaseManager, flavor: &Flavor) -> Result<(), Erro
     // Dan batas server menyela perintah lambat lebih awal dengan pesan servernya.
     let slow = if postgres {
         "SELECT pg_sleep(100)"
+    } else if id == EngineId::MySql {
+        // MySQL's SLEEP() reports an interruption as a result, not as an error, and COUNT(*)
+        // over a cross join is not evaluated row by row.
+        "SELECT SUM(a.id * b.id * c.id) FROM items a, items b, items c"
     } else {
         "SELECT SLEEP(100)"
     };
@@ -685,4 +706,10 @@ async fn postgres_data_client() -> Result<(), Error> {
 #[ignore = "downloads and runs a real MariaDB server"]
 async fn mariadb_data_client() -> Result<(), Error> {
     run(EngineId::MariaDb).await
+}
+
+#[tokio::test]
+#[ignore = "downloads and runs a real MySQL server"]
+async fn mysql_data_client() -> Result<(), Error> {
+    run(EngineId::MySql).await
 }

@@ -91,4 +91,25 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("size {size}, {distance}", "ukuran {size}, {distance}"),
     ("sparse", "sparse"),
     ("{kind} ({count} points)", "{kind} ({count} titik)"),
+    // Elasticsearch
+    (
+        "Invalid reply from Elasticsearch",
+        "Balasan Elasticsearch tidak valid",
+    ),
+    (
+        "Elasticsearch answered {status}: {message}",
+        "Elasticsearch menjawab {status}: {message}",
+    ),
+    (
+        "Elasticsearch pages up to {max} documents. Narrow the result with a filter.",
+        "Elasticsearch hanya membagi halaman sampai {max} dokumen. Persempit hasil dengan filter.",
+    ),
+    (
+        "Write a request such as GET /_cluster/health",
+        "Tulis permintaan seperti GET /_cluster/health",
+    ),
+    (
+        "Read-only access: only searches and GET requests are allowed on Elasticsearch",
+        "Akses baca saja: Elasticsearch hanya menerima pencarian dan permintaan GET",
+    ),
 ];

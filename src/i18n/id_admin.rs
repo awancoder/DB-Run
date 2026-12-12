@@ -89,7 +89,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Pemulihan gagal ({error}). Data sebelumnya disimpan di {path} ({restore})",
     ),
     ("Start {name} first", "Jalankan {name} dulu"),
-    ("MariaDB command", "Perintah MariaDB"),
+    ("{engine} command", "Perintah {engine}"),
     ("PostgreSQL command", "Perintah PostgreSQL"),
     (
         "Use only letters, digits, _ and - in the database name",
@@ -305,5 +305,30 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     (
         "Stop Qdrant from sending anonymous usage statistics.",
         "Hentikan Qdrant mengirim statistik pemakaian anonim.",
+    ),
+    // Elasticsearch
+    ("Cluster name", "Nama klaster"),
+    (
+        "Name of the cluster this node belongs to.",
+        "Nama klaster tempat node ini bergabung.",
+    ),
+    ("Create indices automatically", "Buat indeks otomatis"),
+    (
+        "Create an index when a document is written to one that does not exist.",
+        "Buat indeks saat dokumen ditulis ke indeks yang belum ada.",
+    ),
+    ("Max request size", "Ukuran permintaan maks."),
+    (
+        "Largest HTTP request body Elasticsearch accepts, for example 100mb.",
+        "Isi permintaan HTTP terbesar yang diterima Elasticsearch, misalnya 100mb.",
+    ),
+    ("Download GeoIP databases", "Unduh database GeoIP"),
+    (
+        "Let Elasticsearch download GeoIP databases from Elastic in the background.",
+        "Izinkan Elasticsearch mengunduh database GeoIP dari Elastic di latar belakang.",
+    ),
+    (
+        "DB Run sets the port and folders through the DBRUN_ES_ variables in this file. Keep them. Memory is set in config/jvm.options.d/dbrun.options.",
+        "DB Run mengatur port dan folder lewat variabel DBRUN_ES_ di berkas ini. Biarkan apa adanya. Memori diatur di config/jvm.options.d/dbrun.options.",
     ),
 ];

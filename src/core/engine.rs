@@ -201,6 +201,11 @@ pub trait DbEngine: Send + Sync {
     /// Start the server in the foreground on loopback, piping stdout and stderr to the caller.
     async fn start(&self, config: &InstanceConfig) -> EngineResult<Child>;
 
+    /// How long a graceful stop may take before the caller forces the process to end.
+    fn shutdown_timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(5)
+    }
+
     /// Request graceful termination. The caller owns the timeout and force-kill fallback.
     /// Any helper command started here must be cleaned up if the stop future is cancelled.
     async fn stop(&self, config: &InstanceConfig, pid: u32) -> EngineResult<()>;
@@ -221,6 +226,12 @@ pub trait DbEngine: Send + Sync {
     }
 
     fn connection_info(&self, config: &InstanceConfig) -> EngineResult<ConnectionInfo>;
+
+    /// Apakah engine ini punya berkas konfigurasi yang bisa diedit; bila tidak, UI tidak
+    /// menampilkan editornya sama sekali.
+    fn has_config_file(&self) -> bool {
+        true
+    }
 
     /// Berkas konfigurasi yang boleh diedit pengguna. `None` jika engine tidak punya.
     fn config_file(&self, _config: &InstanceConfig) -> Option<PathBuf> {

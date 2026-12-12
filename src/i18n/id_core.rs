@@ -111,8 +111,8 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Gagal meminta database berhenti ({error})",
     ),
     (
-        "The database did not stop after 5 seconds. Forcing it to stop.",
-        "Database belum berhenti setelah 5 detik. Menghentikan paksa.",
+        "The database did not stop after {seconds} seconds. Forcing it to stop.",
+        "Database belum berhenti setelah {seconds} detik. Menghentikan paksa.",
     ),
     (
         "Reconnected to the process that was already running (PID {pid}). Earlier logs are not available.",
@@ -155,6 +155,10 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     (
         "No free port was found nearby. Choose a port yourself.",
         "Tidak ada port bebas di dekat sini. Pilih port sendiri.",
+    ),
+    (
+        "Port {port} is also needed by {engine} and is being used by another application. Change the port in Settings.",
+        "Port {port} juga dibutuhkan {engine} dan sedang dipakai aplikasi lain. Ganti port di Pengaturan.",
     ),
     (
         "Port {port} is being used by another application. Change the port in Settings.",
@@ -223,20 +227,29 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Kredensial database lokal tidak valid",
     ),
     (
+        "The {engine} package is not available for {os} {arch}",
+        "Paket {engine} tidak tersedia untuk {os} {arch}",
+    ),
+    (
         "The Qdrant package is not available for {os} {arch}",
         "Paket Qdrant belum tersedia untuk {os} {arch}",
     ),
     (
-        "The MariaDB data file (ibdata1) is in use by another process. Stop the other MariaDB instance that uses this data folder, then try again.",
-        "File data MariaDB (ibdata1) sedang dipakai proses lain. Hentikan instance MariaDB lain yang memakai folder data ini, lalu coba lagi.",
+        "The {engine} data file (ibdata1) is in use by another process. Stop the other {engine} instance that uses this data folder, then try again.",
+        "File data {engine} (ibdata1) sedang dipakai proses lain. Hentikan instance {engine} lain yang memakai folder data ini, lalu coba lagi.",
     ),
     ("MariaDB initialization", "Inisialisasi MariaDB"),
-    ("Stopping MariaDB", "Penghentian MariaDB"),
+    ("MySQL initialization", "Inisialisasi MySQL"),
+    ("Stopping {engine}", "Penghentian {engine}"),
     (
-        "MariaDB cannot open {path} for writing ({error}).",
-        "MariaDB tidak dapat membuka {path} untuk ditulis ({error}).",
+        "{engine} cannot open {path} for writing ({error}).",
+        "{engine} tidak dapat membuka {path} untuk ditulis ({error}).",
     ),
     ("PostgreSQL initialization", "Inisialisasi PostgreSQL"),
     ("Stopping PostgreSQL", "Penghentian PostgreSQL"),
     ("Stopping Redis", "Penghentian Redis"),
+    (
+        "The Elasticsearch package is not available for {os} {arch}",
+        "Paket Elasticsearch belum tersedia untuk {os} {arch}",
+    ),
 ];

@@ -12,7 +12,10 @@ use dbrun::{
 use gpui_kit::{
     Context, Div, ElementId, FontWeight, InteractiveElement as _, ParentElement as _, Stateful,
     StatefulInteractiveElement as _, Styled as _,
-    component::{ActiveTheme as _, Icon, IconName, Sizable as _, input::Input},
+    component::{
+        ActiveTheme as _, Icon, IconName, Sizable as _, input::Input,
+        scroll::ScrollableElement as _,
+    },
     div,
     prelude::FluentBuilder as _,
     px, rgb,
@@ -208,7 +211,7 @@ impl Desktop {
                 div()
                     .id(("live-log-scroll", source))
                     .h(px(320.))
-                    .overflow_y_scroll()
+                    .overflow_y_scrollbar()
                     .font_family(cx.theme().mono_font_family.clone())
                     .text_size(px(12.))
                     .when_some(empty, |log, (message, color)| {

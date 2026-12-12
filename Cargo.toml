@@ -3,9 +3,13 @@ name = "dbrun"
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
-description = "DB Run - portable local databases (PostgreSQL, MariaDB, MongoDB, Redis, Qdrant) with an MCP server"
+description = "DB Run - portable local databases (PostgreSQL, MariaDB, MySQL, MongoDB, Redis, Qdrant, Elasticsearch) with an MCP server"
 license = "MIT"
 publish = false
+
+[[test]]
+name = "servers_e2e"
+harness = false
 
 [dependencies]
 async-trait = "0.1"
