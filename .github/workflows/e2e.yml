@@ -19,3 +19,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked --test admin_e2e --test browse_sql_e2e --test browse_kv_e2e --test browse_mongo_e2e --test elastic_e2e --test mcp_e2e --test mcp_http --test download_checksum -- --ignored --nocapture --test-threads=1
+
+  # 14 engine yang dijalankan lewat Generic. Satu proses menjalankan semuanya dan melaporkan
+  # engine yang gagal di akhir; engine yang tidak ada untuk platform ini dilewati.
+  servers:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    env:
+      DBRUN_HOME: ${{ github.workspace }}\.e2e-home
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --test servers_e2e -- all

@@ -62,3 +62,28 @@ jobs:
         run: |
           cargo test --locked --test admin_e2e -- --ignored --nocapture --test-threads=1 mariadb_admin_and_settings
           cargo test --locked --test browse_sql_e2e -- --ignored --nocapture --test-threads=1 mariadb_data_client
+
+  # 14 engine yang dijalankan lewat Generic. Satu proses menjalankan semuanya dan melaporkan
+  # engine yang gagal di akhir; engine yang tidak ada untuk platform ini dilewati.
+  servers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    env:
+      DBRUN_HOME: ${{ github.workspace }}/.e2e-home
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux system libraries
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang cmake pkg-config libssl-dev libfontconfig-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libxcb1-dev libxcb-xkb-dev libvulkan-dev libasound2-dev libzstd-dev
+      - run: cargo test --locked --test servers_e2e -- all
