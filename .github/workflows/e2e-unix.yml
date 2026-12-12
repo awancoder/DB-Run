@@ -14,10 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, mariadb: true }
-          - { os: ubuntu-24.04-arm, mariadb: false }
-          - { os: macos-latest, mariadb: false }
-          - { os: macos-15-intel, mariadb: false }
+          - { os: ubuntu-latest, mariadb: true, elastic: true }
+          - { os: ubuntu-24.04-arm, mariadb: false, elastic: true }
+          - { os: macos-latest, mariadb: false, elastic: true, mysql: true }
+          - { os: macos-15-intel, mariadb: false, elastic: false }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     env:
@@ -46,6 +46,16 @@ jobs:
       - name: Qdrant
         continue-on-error: true
         run: cargo test --locked --test browse_kv_e2e -- --ignored --nocapture --test-threads=1 qdrant_browse_collections_and_paging
+      - name: Elasticsearch
+        if: matrix.elastic
+        continue-on-error: true
+        run: cargo test --locked --test elastic_e2e -- --ignored --nocapture --test-threads=1
+      - name: MySQL
+        if: matrix.mysql
+        continue-on-error: true
+        run: |
+          cargo test --locked --test admin_e2e -- --ignored --nocapture --test-threads=1 mysql_admin_and_settings
+          cargo test --locked --test browse_sql_e2e -- --ignored --nocapture --test-threads=1 mysql_data_client
       - name: MariaDB
         if: matrix.mariadb
         continue-on-error: true

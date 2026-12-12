@@ -26,7 +26,7 @@ cat > "${root}/usr/share/applications/dbrun.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=DB Run
-Comment=Portable local databases: PostgreSQL, MariaDB, MongoDB, Redis, Qdrant
+Comment=Portable local databases: PostgreSQL, MariaDB, MySQL, MongoDB, Redis, Qdrant, Elasticsearch
 Exec=dbrun
 Icon=dbrun
 Terminal=false
@@ -45,7 +45,7 @@ Depends: libc6, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libw
 Recommends: mesa-vulkan-drivers
 Homepage: https://github.com/awancoder/DB-Run
 Description: Portable local database manager
- Install, run, and manage PostgreSQL, MariaDB, MongoDB, Redis, and Qdrant from one app,
+ Install, run, and manage PostgreSQL, MariaDB, MySQL, MongoDB, Redis, Qdrant, and Elasticsearch from one app,
  with a data browser, query console, backups, and an optional MCP server for AI agents.
 CONTROL
 dpkg-deb --root-owner-group --build "$root" "${out}/dbrun_${version}_${deb_arch}.deb"

@@ -171,7 +171,7 @@ export default [
     ],
     "description": {
       "id": [
-        "**DB Run** adalah pengelola database lokal portabel untuk Windows, Linux (Debian/Ubuntu), dan macOS. Pasang dan jalankan PostgreSQL, MariaDB, MongoDB, Redis, dan Qdrant dari satu aplikasi, tanpa installer terpisah dan tanpa Docker.",
+        "**DB Run** adalah pengelola database lokal portabel untuk Windows, Linux (Debian/Ubuntu), dan macOS. Pasang dan jalankan PostgreSQL, MariaDB, MongoDB, Redis, Qdrant, dan Elasticsearch dari satu aplikasi, tanpa installer terpisah dan tanpa Docker.",
         "",
         "## Mengelola engine",
         "- Pasang beberapa versi tiap engine berdampingan, lalu pindah versi dengan satu klik",
@@ -189,10 +189,10 @@ export default [
         "Server **MCP** bersifat opsional dan mati secara bawaan. Setelah diaktifkan, Claude Code, Cursor, VS Code, atau Codex bisa membaca database lokal Anda. Ada tiga tingkat izin: baca (bawaan), ubah data, dan kelola engine. Dua yang terakhir mati sampai Anda menyalakannya sendiri, dan halaman MCP menyediakan perintah siap salin untuk tiap klien.",
         "",
         "## Perlu diketahui",
-        "Tersedia untuk Windows 10/11 x64, Linux (x64 dan arm64), dan macOS (Apple Silicon dan Intel). Tidak semua database ada di semua platform: Redis hanya di Windows, dan MariaDB hanya di Windows dan Linux x64. Antarmuka tersedia dalam bahasa Indonesia dan Inggris. MongoDB dan Qdrant berjalan tanpa autentikasi (hanya di `127.0.0.1`), dan rilis yang belum ditandatangani bisa memicu peringatan SmartScreen atau Gatekeeper."
+        "Tersedia untuk Windows 10/11 x64, Linux (x64 dan arm64), dan macOS (Apple Silicon dan Intel). Tidak semua database ada di semua platform: Redis hanya di Windows, MariaDB hanya di Windows dan Linux x64, dan Elasticsearch tidak ada untuk macOS Intel. Antarmuka tersedia dalam bahasa Indonesia dan Inggris. MongoDB, Qdrant, dan Elasticsearch berjalan tanpa autentikasi (hanya di `127.0.0.1`), dan rilis yang belum ditandatangani bisa memicu peringatan SmartScreen atau Gatekeeper."
       ].join("\n"),
       "en": [
-        "**DB Run** is a portable local database manager for Windows, Linux (Debian/Ubuntu), and macOS. Install and run PostgreSQL, MariaDB, MongoDB, Redis, and Qdrant from one app, with no separate installers and no Docker.",
+        "**DB Run** is a portable local database manager for Windows, Linux (Debian/Ubuntu), and macOS. Install and run PostgreSQL, MariaDB, MongoDB, Redis, Qdrant, and Elasticsearch from one app, with no separate installers and no Docker.",
         "",
         "## Managing engines",
         "- Install several versions of each engine side by side and switch between them with one click",
@@ -210,12 +210,12 @@ export default [
         "The **MCP** server is optional and off by default. Once enabled, Claude Code, Cursor, VS Code, or Codex can read your local databases. There are three permission levels: read (default), change data, and manage engines. The last two stay off until you turn them on yourself, and the MCP page has copy-ready setup commands for each client.",
         "",
         "## Good to know",
-        "Available for Windows 10/11 x64, Linux (x64 and arm64), and macOS (Apple Silicon and Intel). Not every database exists on every platform: Redis is Windows only, and MariaDB is Windows and Linux x64 only. The interface comes in Indonesian and English. MongoDB and Qdrant run without authentication (on `127.0.0.1` only), and unsigned releases can trigger a SmartScreen or Gatekeeper warning."
+        "Available for Windows 10/11 x64, Linux (x64 and arm64), and macOS (Apple Silicon and Intel). Not every database exists on every platform: Redis is Windows only, MariaDB is Windows and Linux x64 only, and Elasticsearch is not offered on Intel Macs. The interface comes in Indonesian and English. MongoDB, Qdrant, and Elasticsearch run without authentication (on `127.0.0.1` only), and unsigned releases can trigger a SmartScreen or Gatekeeper warning."
       ].join("\n")
     },
     "shortDescription": {
-      "id": "Pasang dan kelola PostgreSQL, MariaDB, MongoDB, Redis, dan Qdrant di Windows, Linux, dan macOS tanpa Docker, dengan server MCP untuk agen AI.",
-      "en": "Install and manage PostgreSQL, MariaDB, MongoDB, Redis, and Qdrant on Windows, Linux, and macOS without Docker, with an MCP server for AI agents."
+      "id": "Pasang dan kelola PostgreSQL, MariaDB, MongoDB, Redis, Qdrant, dan Elasticsearch di Windows, Linux, dan macOS tanpa Docker, dengan server MCP untuk agen AI.",
+      "en": "Install and manage PostgreSQL, MariaDB, MongoDB, Redis, Qdrant, and Elasticsearch on Windows, Linux, and macOS without Docker, with an MCP server for AI agents."
     },
     "icon": "/assets/logo/db-run.png",
     "image": null,
@@ -260,6 +260,7 @@ export default [
           "- MariaDB dari `archive.mariadb.org`.",
           "- MongoDB dari `fastdl.mongodb.org`.",
           "- Qdrant dari rilis GitHub proyek Qdrant, dan Redis dari rilis GitHub proyek `redis-windows`.",
+          "- Elasticsearch dari `artifacts.elastic.co`.",
           "",
           "Server-server itu menerima alamat IP dan permintaan unduhan Anda seperti situs web pada umumnya, dan memiliki kebijakan privasinya sendiri. DB Run tidak mengirim data pemakaian, data database, atau identitas Anda ke mana pun.",
           "",
@@ -319,6 +320,7 @@ export default [
           "- MariaDB from `archive.mariadb.org`.",
           "- MongoDB from `fastdl.mongodb.org`.",
           "- Qdrant from the Qdrant project's GitHub releases, and Redis from the `redis-windows` project's GitHub releases.",
+          "- Elasticsearch from `artifacts.elastic.co`.",
           "",
           "Those servers see your IP address and download request like any website would, and have their own privacy policies. DB Run does not send usage data, database contents, or your identity anywhere.",
           "",
