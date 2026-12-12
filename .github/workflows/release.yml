@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Same version as rust-toolchain.toml.
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-${{ matrix.platform }}

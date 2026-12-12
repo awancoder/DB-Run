@@ -16,7 +16,7 @@ jobs:
       DBRUN_HOME: ${{ github.workspace }}\.e2e-home
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
       # --no-fail-fast: satu binary tes yang gagal tidak boleh menyembunyikan sisanya.
       # mcp_e2e tidak ikut: ia butuh DBRUN_E2E_BINARIES (binary yang sudah terpasang) dan memakai
@@ -41,6 +41,6 @@ jobs:
       DBRUN_HOME: ${{ github.workspace }}\.e2e-home
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked --test servers_e2e -- all
