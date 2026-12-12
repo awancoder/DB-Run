@@ -214,8 +214,8 @@ export default [
       ].join("\n")
     },
     "shortDescription": {
-      "id": "Pasang dan kelola 21 database lokal (PostgreSQL, MySQL, MongoDB, Redis, Elasticsearch, ClickHouse, dan lainnya) di Windows, Linux, dan macOS tanpa Docker, dengan server MCP untuk agen AI.",
-      "en": "Install and manage 21 local databases (PostgreSQL, MySQL, MongoDB, Redis, Elasticsearch, ClickHouse, and more) on Windows, Linux, and macOS without Docker, with an MCP server for AI agents."
+      "id": "Pasang dan kelola 21 database lokal (PostgreSQL, MySQL, MongoDB, Redis, dan lainnya) di Windows, Linux, dan macOS tanpa Docker, dengan server MCP.",
+      "en": "Install and manage 21 local databases (PostgreSQL, MySQL, MongoDB, Redis, and more) on Windows, Linux, and macOS without Docker, with an MCP server."
     },
     "icon": "/assets/logo/db-run.png",
     "image": null,
