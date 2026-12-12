@@ -24,7 +24,7 @@ jobs:
       DBRUN_HOME: ${{ github.workspace }}/.e2e-home
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
       - name: Linux system libraries
         if: startsWith(matrix.os, 'ubuntu')
@@ -76,7 +76,7 @@ jobs:
       DBRUN_HOME: ${{ github.workspace }}/.e2e-home
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
       - name: Linux system libraries
         if: startsWith(matrix.os, 'ubuntu')
