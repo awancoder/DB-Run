@@ -3,7 +3,7 @@
 **English** | [Bahasa Indonesia](README.id.md)
 
 A portable local database manager for Windows, Linux (Debian/Ubuntu), and macOS: install, run, and
-manage **PostgreSQL, MariaDB, MongoDB, Redis, and Qdrant** from a single app, with no separate
+manage **PostgreSQL, MariaDB, MySQL, MongoDB, Redis, Qdrant, Elasticsearch, ClickHouse, Dolt, DragonflyDB, H2, HSQLDB, InfluxDB, Meilisearch, NATS, Neo4j, rqlite, SurrealDB, Typesense, VictoriaMetrics, and Weaviate** from a single app, with no separate
 installers and no Docker.
 It includes a data browser, a query console, backups, a tray icon, and an optional **MCP** server
 so AI agents (Claude Code, Cursor, VS Code, Codex) can safely read your local databases.
@@ -11,16 +11,49 @@ The interface is available in English and Indonesian.
 
 ## Requirements and supported platforms
 
-| Platform | Package | PostgreSQL | MariaDB | MongoDB | Redis | Qdrant |
-| --- | --- | --- | --- | --- | --- | --- |
-| Windows 10/11 x64 | `.zip` | yes | yes | yes | yes | yes |
-| Linux x64 (Debian, Ubuntu, and others) | `.deb`, `.tar.gz` | yes | yes | yes | no | yes |
-| Linux arm64 | `.deb`, `.tar.gz` | yes | no | yes | no | yes |
-| macOS Apple Silicon | `.zip` (app) | yes | no | yes (7.0+) | no | yes |
-| macOS Intel | `.zip` (app) | yes | no | yes (7.0+) | no | yes |
+Packages: Windows `.zip`; Linux `.deb` and `.tar.gz`; macOS `.zip` (app).
 
-* Redis publishes no official binaries outside Windows, and MariaDB publishes no macOS or
-  Linux arm64 binaries, so those combinations are not offered.
+| Engine | Windows x64 | Linux x64 | Linux arm64 | macOS Apple Silicon | macOS Intel | License |
+| --- | --- | --- | --- | --- | --- | --- |
+| PostgreSQL | yes | yes | yes | yes | yes | PostgreSQL License |
+| MariaDB | yes | yes | no | no | no | GPL-2.0 |
+| MySQL | yes | no | no | yes | no | GPL-2.0 |
+| MongoDB | yes | yes | yes | yes (7.0+) | yes (7.0+) | SSPL-1.0 |
+| Redis | yes | no | no | no | no | BSD-3-Clause / RSALv2 / SSPLv1 / AGPLv3 |
+| Qdrant | yes | yes | yes | yes | yes | Apache-2.0 |
+| Elasticsearch | yes | yes | yes | yes | no | ELv2 / SSPL / AGPL |
+| ClickHouse | no | yes | yes | yes | yes | Apache-2.0 |
+| Dolt | yes | yes | yes | yes | yes | Apache-2.0 |
+| DragonflyDB | no | yes | yes | no | no | BSL-1.1 |
+| H2 | yes | yes | yes | yes | yes | MPL-2.0 / EPL-1.0 |
+| HSQLDB | yes | yes | yes | yes | yes | BSD-3-Clause |
+| InfluxDB (OSS 2.x) | yes | yes | yes | no | no | MIT |
+| Meilisearch | yes | yes | yes | yes | yes | MIT |
+| NATS Server | yes | yes | yes | yes | yes | Apache-2.0 |
+| Neo4j Community | yes | yes | yes | yes | yes | GPL-3.0 |
+| rqlite | yes | yes | yes | no | no | MIT |
+| SurrealDB | yes | yes | yes | yes | yes | BSL-1.1 |
+| Typesense | no | yes | yes | yes | yes | GPL-3.0 |
+| VictoriaMetrics | yes | yes | yes | yes | yes | Apache-2.0 |
+| Weaviate | no | yes | yes | yes | yes | BSD-3-Clause |
+
+* Redis publishes no official binaries outside Windows, MariaDB publishes no macOS or
+  Linux arm64 binaries, and Elasticsearch publishes none for macOS Intel (in the versions offered here), so those combinations
+  are not offered.
+* The engines from ClickHouse onward (all except the first seven) can be installed, started,
+  stopped, and connected to, and show their connection details, web UI link, and logs, but they
+  do not have the built-in data browser or query console yet. Use their own clients or web UI.
+* H2, HSQLDB, and Neo4j need Java; DB Run installs its own Temurin 21 runtime next to them, so
+  nothing has to be installed on the computer.
+* InfluxDB publishes no Windows build after 2.7.11 and no macOS build, so Windows installs 2.7.11
+  and Linux 2.10.3. SurrealDB, DragonflyDB, and DB Run's other source-available (BSL) engines are free
+  to run yourself, but read their license before offering them as a service.
+* MySQL is offered as the 8.4 LTS series. Oracle ships its Linux packages only as `.tar.xz`, which
+  DB Run cannot unpack yet, and it publishes no macOS Intel build of 8.4, so MySQL is not offered
+  on those platforms. The macOS build needs macOS 15 or newer.
+* Elasticsearch is a large download (about 700 to 900 MB, with its own JDK included) and is
+  started with a 512 MB heap (change it in `config/jvm.options.d/dbrun.options` inside its data
+  folder). It needs a few seconds to open its port after you click **Start**.
 * PostgreSQL on Linux needs glibc 2.36 or newer (Debian 12, Ubuntu 24.04, or newer). Ubuntu 22.04
   is too old for PostgreSQL but works for the other engines.
 * An internet connection is needed when installing a database version (the archive is downloaded
@@ -69,9 +102,25 @@ opening a second one brings the existing window forward.
 | --- | --- | --- |
 | PostgreSQL | 5432 | user `postgres`, random password |
 | MariaDB | 3306 | user `root`, random password |
+| MySQL | 3307 | user `root`, random password |
 | MongoDB | 27017 | none (`127.0.0.1` only) |
 | Redis | 6379 | random `requirepass` |
 | Qdrant | 6333 | no API key by default (`127.0.0.1` only) |
+| Elasticsearch | 9200 | security off (`127.0.0.1` only) |
+| ClickHouse | 8123 (native 9000) | user `default`, no password (`127.0.0.1` only) |
+| Dolt | 3308 | user `root`, no password (`127.0.0.1` only) |
+| DragonflyDB | 6380 | random `requirepass` |
+| H2 | 9092 | user `sa`, no password (`127.0.0.1` only) |
+| HSQLDB | 9001 | user `SA`, no password (`127.0.0.1` only) |
+| InfluxDB | 8086 | set up in the web UI on first visit |
+| Meilisearch | 7700 | random master key (`Authorization: Bearer`) |
+| NATS Server | 4222 (monitor 8222) | none (`127.0.0.1` only) |
+| Neo4j | 7687 (browser 7474) | user `neo4j`, random password |
+| rqlite | 4001 | none (`127.0.0.1` only) |
+| SurrealDB | 8000 | user `root`, random password |
+| Typesense | 8108 | random API key |
+| VictoriaMetrics | 8428 | none (`127.0.0.1` only) |
+| Weaviate | 8080 (gRPC 50051) | random API key (`Authorization: Bearer`); gRPC and cluster ports listen on all interfaces |
 
 Passwords and connection strings are on each database's **Connection** page. Every server only
 listens on `127.0.0.1`.
@@ -79,7 +128,7 @@ listens on `127.0.0.1`.
 ## Command line
 
 ```text
-dbrun <qdrant|postgres|mariadb|mongodb|redis> <run | versions | install [version] | use <version> | remove <version>>
+dbrun <qdrant|postgres|mariadb|mongodb|redis|elasticsearch> <run | versions | install [version] | use <version> | remove <version>>
 ```
 
 `dbrun postgres run` installs (if needed) and runs PostgreSQL in the terminal; stop it with Enter

@@ -3,23 +3,56 @@
 [English](README.md) | **Bahasa Indonesia**
 
 Database lokal portabel untuk Windows, Linux (Debian/Ubuntu), dan macOS: pasang, jalankan, dan
-kelola **PostgreSQL, MariaDB, MongoDB, Redis, dan Qdrant** dari satu aplikasi, tanpa installer
+kelola **PostgreSQL, MariaDB, MySQL, MongoDB, Redis, Qdrant, Elasticsearch, ClickHouse, Dolt, DragonflyDB, H2, HSQLDB, InfluxDB, Meilisearch, NATS, Neo4j, rqlite, SurrealDB, Typesense, VictoriaMetrics, dan Weaviate** dari satu aplikasi, tanpa installer
 terpisah dan tanpa Docker.
 Dilengkapi penjelajah data, konsol kueri, cadangan, ikon tray, dan server **MCP** opsional supaya
 agen AI (Claude Code, Cursor, VS Code, Codex) bisa membaca database lokal Anda dengan aman.
 
 ## Persyaratan dan platform yang didukung
 
-| Platform | Paket | PostgreSQL | MariaDB | MongoDB | Redis | Qdrant |
-| --- | --- | --- | --- | --- | --- | --- |
-| Windows 10/11 x64 | `.zip` | ya | ya | ya | ya | ya |
-| Linux x64 (Debian, Ubuntu, dan lainnya) | `.deb`, `.tar.gz` | ya | ya | ya | tidak | ya |
-| Linux arm64 | `.deb`, `.tar.gz` | ya | tidak | ya | tidak | ya |
-| macOS Apple Silicon | `.zip` (aplikasi) | ya | tidak | ya (7.0+) | tidak | ya |
-| macOS Intel | `.zip` (aplikasi) | ya | tidak | ya (7.0+) | tidak | ya |
+Paket: Windows `.zip`; Linux `.deb` dan `.tar.gz`; macOS `.zip` (aplikasi).
 
-* Redis tidak menerbitkan binary resmi selain untuk Windows, dan MariaDB tidak menerbitkan binary
-  untuk macOS maupun Linux arm64, jadi kombinasi itu tidak ditawarkan.
+| Engine | Windows x64 | Linux x64 | Linux arm64 | macOS Apple Silicon | macOS Intel | Lisensi |
+| --- | --- | --- | --- | --- | --- | --- |
+| PostgreSQL | ya | ya | ya | ya | ya | PostgreSQL License |
+| MariaDB | ya | ya | tidak | tidak | tidak | GPL-2.0 |
+| MySQL | ya | tidak | tidak | ya | tidak | GPL-2.0 |
+| MongoDB | ya | ya | ya | ya (7.0+) | ya (7.0+) | SSPL-1.0 |
+| Redis | ya | tidak | tidak | tidak | tidak | BSD-3-Clause / RSALv2 / SSPLv1 / AGPLv3 |
+| Qdrant | ya | ya | ya | ya | ya | Apache-2.0 |
+| Elasticsearch | ya | ya | ya | ya | tidak | ELv2 / SSPL / AGPL |
+| ClickHouse | tidak | ya | ya | ya | ya | Apache-2.0 |
+| Dolt | ya | ya | ya | ya | ya | Apache-2.0 |
+| DragonflyDB | tidak | ya | ya | tidak | tidak | BSL-1.1 |
+| H2 | ya | ya | ya | ya | ya | MPL-2.0 / EPL-1.0 |
+| HSQLDB | ya | ya | ya | ya | ya | BSD-3-Clause |
+| InfluxDB (OSS 2.x) | ya | ya | ya | tidak | tidak | MIT |
+| Meilisearch | ya | ya | ya | ya | ya | MIT |
+| NATS Server | ya | ya | ya | ya | ya | Apache-2.0 |
+| Neo4j Community | ya | ya | ya | ya | ya | GPL-3.0 |
+| rqlite | ya | ya | ya | tidak | tidak | MIT |
+| SurrealDB | ya | ya | ya | ya | ya | BSL-1.1 |
+| Typesense | tidak | ya | ya | ya | ya | GPL-3.0 |
+| VictoriaMetrics | ya | ya | ya | ya | ya | Apache-2.0 |
+| Weaviate | tidak | ya | ya | ya | ya | BSD-3-Clause |
+
+* Redis tidak menerbitkan binary resmi selain untuk Windows, MariaDB tidak menerbitkan binary
+  untuk macOS maupun Linux arm64, dan Elasticsearch tidak menerbitkan paket untuk macOS Intel,
+  jadi kombinasi itu tidak ditawarkan.
+* Engine mulai dari ClickHouse (semua kecuali tujuh yang pertama) bisa dipasang, dijalankan,
+  dihentikan, dan dihubungi, serta menampilkan detail koneksi, tautan UI web, dan lognya, tetapi
+  belum punya penjelajah data dan konsol kueri bawaan. Pakai klien atau UI web bawaan masing-masing.
+* H2, HSQLDB, dan Neo4j butuh Java; DB Run memasang runtime Temurin 21 sendiri di sebelahnya,
+  jadi tidak ada yang perlu dipasang di komputer.
+* InfluxDB tidak menerbitkan build Windows setelah 2.7.11 dan tidak ada build macOS, jadi Windows
+  memasang 2.7.11 dan Linux 2.10.3. SurrealDB, DragonflyDB, dan engine berlisensi BSL lainnya gratis
+  dijalankan sendiri, tetapi baca lisensinya sebelum menawarkannya sebagai layanan.
+* MySQL ditawarkan sebagai seri LTS 8.4. Oracle hanya menerbitkan paket Linux dalam bentuk
+  `.tar.xz` yang belum bisa dibuka DB Run, dan tidak menerbitkan build macOS Intel untuk 8.4,
+  jadi MySQL tidak ditawarkan di platform itu. Build macOS memerlukan macOS 15 atau lebih baru.
+* Elasticsearch unduhannya besar (sekitar 700 sampai 900 MB, JDK sudah ikut) dan dijalankan dengan
+  heap 512 MB (ubah di `config/jvm.options.d/dbrun.options` dalam folder datanya). Port baru
+  terbuka beberapa detik setelah Anda menekan **Start**.
 * PostgreSQL di Linux butuh glibc 2.36 atau lebih baru (Debian 12, Ubuntu 24.04, atau lebih baru).
   Ubuntu 22.04 terlalu lama untuk PostgreSQL, tetapi engine lainnya tetap berjalan.
 * Koneksi internet diperlukan saat memasang sebuah versi database (arsipnya diunduh dari sumber
@@ -69,9 +102,25 @@ konfigurasi: membuka yang kedua akan menampilkan jendela yang sudah ada.
 | --- | --- | --- |
 | PostgreSQL | 5432 | pengguna `postgres`, kata sandi acak |
 | MariaDB | 3306 | pengguna `root`, kata sandi acak |
+| MySQL | 3307 | pengguna `root`, kata sandi acak |
 | MongoDB | 27017 | tanpa autentikasi (hanya `127.0.0.1`) |
 | Redis | 6379 | `requirepass` acak |
 | Qdrant | 6333 | tanpa API key bawaan (hanya `127.0.0.1`) |
+| Elasticsearch | 9200 | keamanan dimatikan (hanya `127.0.0.1`) |
+| ClickHouse | 8123 (native 9000) | user `default`, tanpa kata sandi (hanya `127.0.0.1`) |
+| Dolt | 3308 | pengguna `root`, tanpa kata sandi (hanya `127.0.0.1`) |
+| DragonflyDB | 6380 | `requirepass` acak |
+| H2 | 9092 | pengguna `sa`, tanpa kata sandi (hanya `127.0.0.1`) |
+| HSQLDB | 9001 | pengguna `SA`, tanpa kata sandi (hanya `127.0.0.1`) |
+| InfluxDB | 8086 | diatur lewat UI web saat pertama dibuka |
+| Meilisearch | 7700 | kunci utama acak (`Authorization: Bearer`) |
+| NATS Server | 4222 (monitor 8222) | tanpa autentikasi (hanya `127.0.0.1`) |
+| Neo4j | 7687 (browser 7474) | pengguna `neo4j`, kata sandi acak |
+| rqlite | 4001 | tanpa autentikasi (hanya `127.0.0.1`) |
+| SurrealDB | 8000 | pengguna `root`, kata sandi acak |
+| Typesense | 8108 | API key acak |
+| VictoriaMetrics | 8428 | tanpa autentikasi (hanya `127.0.0.1`) |
+| Weaviate | 8080 (gRPC 50051) | API key acak (`Authorization: Bearer`); port gRPC dan klaster mendengarkan di semua antarmuka |
 
 Kata sandi dan string koneksi ada di halaman **Koneksi** tiap database. Semua server hanya
 mendengarkan `127.0.0.1`.
@@ -79,7 +128,7 @@ mendengarkan `127.0.0.1`.
 ## Baris perintah
 
 ```text
-dbrun <qdrant|postgres|mariadb|mongodb|redis> <run | versions | install [versi] | use <versi> | remove <versi>>
+dbrun <qdrant|postgres|mariadb|mongodb|redis|elasticsearch> <run | versions | install [versi] | use <versi> | remove <versi>>
 ```
 
 `dbrun postgres run` memasang (bila perlu) dan menjalankan PostgreSQL di terminal, berhenti dengan
